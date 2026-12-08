@@ -16,6 +16,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 if sys.version_info >= (3, 11):
     import tomllib
@@ -102,6 +103,29 @@ def test_images_run_a_python_every_locked_wheel_ships_for(path: str) -> None:
         if linux and not any(_installs_on(url, minor) for url in linux)
     ]  # fmt: skip
     assert missing == []
+
+
+@pytest.mark.parametrize("path", PYTHON_IMAGES)
+def test_docker_updates_keep_the_locked_python_minor(path: str) -> None:
+    """Hold new interpreter minors, without suppressing patch or digest updates."""
+    parent = Path(path).parent.as_posix()
+    directory = "/" if parent == "." else f"/{parent}"
+    text = (REPO / path).read_text(encoding="utf-8")
+    (minor,) = set(re.findall(r"^FROM python:3\.(\d+)-", text, re.MULTILINE))
+    config = yaml.safe_load(
+        (REPO / ".github/dependabot.yml").read_text(encoding="utf-8")
+    )
+    (docker,) = [
+        entry
+        for entry in config["updates"]
+        if entry["package-ecosystem"] == "docker" and entry["directory"] == directory
+    ]
+    assert [
+        rule for rule in docker.get("ignore", []) if rule["dependency-name"] == "python"
+    ] == [
+        {"dependency-name": "python", "versions": [f">= 3.{int(minor) + 1}"]},
+    ]
+    assert "patch" in docker["groups"]["minor-and-patch"]["update-types"]
 
 
 def _group(name: str) -> list[str]:
