@@ -288,6 +288,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Dependabot keeps Docker's Python 3.14 patch and digest updates but does not
+  propose Python 3.15 or newer until the locked native wheels support it.
+  The Dockerfiles and wheel compatibility checks are unchanged (PRs #1034,
+  #1122 and #1123).
+
 - A hard `forget` that ran while a `create` or `replace` of a page that cited the memory
   was in progress lost its retraction (Codex review of PR #1109, issue #715 criterion 1).
   `write_governed_page` writes the file, stores the pointer memory, and only then opens

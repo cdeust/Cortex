@@ -54,6 +54,12 @@ updates:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: "build"
+    ignore:
+      # Keep compatible 3.14 patch/digest updates. Remove the ceiling when
+      # tests_py/scripts/test_uv_lock_single_source.py passes on Python 3.15
+      # images with the complete lock (PRs #1034, #1122 and #1123).
+      - dependency-name: "python"
+        versions: [">= 3.15"]
 
   - package-ecosystem: "docker"
     directory: "/docker"
@@ -66,6 +72,10 @@ updates:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: "build"
+    ignore:
+      # Same locked-wheel ceiling as the root Docker update entry.
+      - dependency-name: "python"
+        versions: [">= 3.15"]
 
   - package-ecosystem: "docker"
     directory: "/.devcontainer"
@@ -78,6 +88,10 @@ updates:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: "build"
+    ignore:
+      # Same locked-wheel ceiling as the root Docker update entry.
+      - dependency-name: "python"
+        versions: [">= 3.15"]
 
   # Python dependencies are declared in pyproject.toml and locked in uv.lock,
   # the only dependency file: the uv ecosystem rewrites both through
