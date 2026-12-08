@@ -51,6 +51,7 @@ first.
   [mcp-connections.example.json](mcp-connections.example.json).
 - Windows, WSL, dev containers, remote PostgreSQL, corporate proxies and headless CI:
   [deployment-scenarios.md](deployment-scenarios.md).
+- Moving a deprecated Intel Mac installation: [migration guide](runbooks/macos-intel-deprecation.md).
 - Scheduled background grooming: [groomer-scheduling.md](groomer-scheduling.md).
 
 ## 4. API contracts

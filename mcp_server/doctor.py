@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from mcp_server.shared.platform import home_dir
+from mcp_server.shared.platform import home_dir, is_native_intel_macos
 from mcp_server.core.reranker import ensure_reranker_loaded
 from mcp_server.hooks.output_streams import use_utf8_output
 from mcp_server.hooks.wiring import wire_composition_root
@@ -654,6 +654,12 @@ def run() -> int:
         wire_composition_root()  # the manifest reads the core reranker seam
         print(json.dumps(effective_manifest(), indent=2))
         return 0
+    if is_native_intel_macos():
+        print(
+            "Notice: native Intel macOS is deprecated. "
+            "This does not block installation or use.\n"
+            "  Migration: https://github.com/cdeust/Cortex/blob/main/docs/runbooks/macos-intel-deprecation.md"
+        )
     return _run_full_check()
 
 

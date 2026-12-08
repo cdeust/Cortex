@@ -6,6 +6,14 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Deprecated
+
+- Intel macOS (Darwin x86_64). The human-readable doctor report displays a migration
+  notice. It does not change any installer, dependency lock, or exit status and
+  sets no removal date. See the [migration guide](docs/runbooks/macos-intel-deprecation.md)
+  before moving an existing store. Apple Silicon, Linux x86_64, and Windows x86_64
+  are unchanged.
+
 ### Added
 
 - A hard `forget` of a cited memory leaves each page that cited it `pending` until the
