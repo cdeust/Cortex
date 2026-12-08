@@ -645,6 +645,13 @@ adheres to [Semantic Versioning](https://semver.org/).
   failed with `repository 'src' does not exist`. A clone that lacks the pin is now
   removed instead of being left writable.
 
+### Security
+
+- Update the MCPB packaging CLI's transitive `node-forge` from 1.4.2 to 1.4.4
+  (GHSA-6889-vf6x-f3g5, GHSA-6cv4-p8m7-4r25, GHSA-j8rw-jp99-435v,
+  GHSA-w4xr-hqv8-ch44 and GHSA-w73w-hhm4-q25p). The `@anthropic-ai/mcpb`
+  version and the Python runtime dependencies are unchanged.
+
 ## [4.24.0] - 2026-11-11
 
 ### Security
