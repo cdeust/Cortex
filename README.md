@@ -50,6 +50,11 @@ publish **no CO₂ or energy figure**, because we have not measured one.
 
 ## Install
 
+> **Intel Macs (macOS x86_64) are deprecated.** This is a notice, not an
+> installation block. Prefer a native arm64 host and Python on Apple Silicon,
+> or move your store to another supported system. See the [migration guide](docs/runbooks/macos-intel-deprecation.md)
+> before changing an existing installation. Linux and Windows x86_64 are unaffected.
+
 **Claude Code** — add the marketplace and install the plugin:
 
 ```bash

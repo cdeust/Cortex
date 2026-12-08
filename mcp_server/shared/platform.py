@@ -4,8 +4,10 @@ source: ADR-0660"""
 
 from __future__ import annotations
 
+import errno
 import os
 import sys
+from platform import machine
 from pathlib import Path, PureWindowsPath
 from typing import Optional, Union
 
@@ -27,6 +29,55 @@ _NO_BASH = (
 
 class BashNotFoundError(RuntimeError):
     """No usable bash: the caller fails instead of skipping. source: ADR-1101"""
+
+
+def is_native_intel_macos() -> bool:
+    """Only a Darwin x86_64 process confirmed not to be translated.
+
+    An unavailable or inconclusive probe must not label a Rosetta user as Intel.
+    Source: Apple, About the Rosetta translation environment.
+    """
+    if sys.platform != "darwin":
+        return False
+    try:
+        return machine() == "x86_64" and _rosetta() is False
+    except OSError:
+        return False
+
+
+def _rosetta() -> bool | None:
+    """Query this process, not a sysctl subprocess of potentially different ABI.
+
+    source: https://developer.apple.com/documentation/apple-silicon/about-the-rosetta-translation-environment
+    """
+    try:
+        import ctypes  # noqa: PLC0415 — Only Darwin x86_64 needs this optional probe.
+
+        read = ctypes.CDLL(None, use_errno=True).sysctlbyname
+        read.argtypes = [
+            ctypes.c_char_p,
+            ctypes.c_void_p,
+            ctypes.POINTER(ctypes.c_size_t),
+            ctypes.c_void_p,
+            ctypes.c_size_t,
+        ]
+        read.restype = ctypes.c_int
+        translated = ctypes.c_int()
+        size = ctypes.c_size_t(ctypes.sizeof(translated))
+        result = read(
+            b"sysctl.proc_translated",
+            ctypes.byref(translated),
+            ctypes.byref(size),
+            None,
+            0,
+        )
+    except (ImportError, OSError, AttributeError):
+        return None
+    if result == -1:
+        return False if ctypes.get_errno() == errno.ENOENT else None
+    if result != 0 or size.value != ctypes.sizeof(translated):
+        return None
+    return {0: False, 1: True}.get(translated.value)
 
 
 def home_dir() -> Path:
