@@ -14,6 +14,7 @@ Covers:
 from __future__ import annotations
 
 import builtins
+import math
 import sys
 from types import ModuleType
 from unittest.mock import MagicMock
@@ -25,9 +26,9 @@ from mcp_server.infrastructure import otel_exporter
 
 @pytest.fixture(autouse=True)
 def _reset_warn_once_flag():
-    otel_exporter._warned_once = False
+    otel_exporter._warned.clear()
     yield
-    otel_exporter._warned_once = False
+    otel_exporter._warned.clear()
 
 
 class TestOffByDefault:
@@ -131,6 +132,61 @@ class TestBuildsWithSdkMocked:
         assert "cortex.tool.duration" in created_names
         assert "cortex.recall.results" in created_names
         assert meter.create_counter.call_args.args[0] == "cortex.tool.calls"
+
+
+class TestMetricReaderTimeout:
+    @pytest.mark.parametrize(
+        ("value", "override"),
+        [(None, None), ("250", None), ("bad", None), ("0", math.inf)],
+    )
+    def test_only_zero_overrides_the_sdk_parser(
+        self, monkeypatch, caplog, value, override
+    ):
+        monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
+        if value is None:
+            monkeypatch.delenv("OTEL_METRIC_EXPORT_TIMEOUT", raising=False)
+        else:
+            monkeypatch.setenv("OTEL_METRIC_EXPORT_TIMEOUT", value)
+        _install_fake_opentelemetry_sdk(monkeypatch, MagicMock())
+        reader = sys.modules[
+            "opentelemetry.sdk.metrics.export"
+        ].PeriodicExportingMetricReader
+
+        assert isinstance(
+            otel_exporter.build_otel_exporter(), otel_exporter.OtelTelemetryExporter
+        )
+
+        assert reader.call_args.kwargs == {"export_timeout_millis": override}
+        assert not caplog.records
+
+    def test_negative_uses_default_and_warns_once(self, monkeypatch, caplog):
+        monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
+        monkeypatch.setenv("OTEL_METRIC_EXPORT_TIMEOUT", "-1")
+        _install_fake_opentelemetry_sdk(monkeypatch, MagicMock())
+        reader = sys.modules[
+            "opentelemetry.sdk.metrics.export"
+        ].PeriodicExportingMetricReader
+
+        for _ in range(2):
+            assert isinstance(
+                otel_exporter.build_otel_exporter(), otel_exporter.OtelTelemetryExporter
+            )
+            assert reader.call_args.kwargs == {"export_timeout_millis": 30_000}
+        assert [r.getMessage() for r in caplog.records] == [
+            "Negative OTEL_METRIC_EXPORT_TIMEOUT ignored; using 30000 ms."
+        ]
+
+    def test_unrelated_reader_errors_still_propagate(self, monkeypatch):
+        monkeypatch.setenv("OTEL_EXPORTER_OTLP_ENDPOINT", "http://localhost:4318")
+        monkeypatch.setenv("OTEL_METRIC_EXPORT_TIMEOUT", "0")
+        _install_fake_opentelemetry_sdk(monkeypatch, MagicMock())
+        reader = sys.modules[
+            "opentelemetry.sdk.metrics.export"
+        ].PeriodicExportingMetricReader
+        reader.side_effect = ValueError("unrelated reader error")
+
+        with pytest.raises(ValueError, match="unrelated reader error"):
+            otel_exporter.build_otel_exporter()
 
 
 class TestExportMapping:
