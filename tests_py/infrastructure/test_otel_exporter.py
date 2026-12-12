@@ -137,7 +137,7 @@ class TestBuildsWithSdkMocked:
 class TestMetricReaderTimeout:
     @pytest.mark.parametrize(
         ("value", "override"),
-        [(None, None), ("250", None), ("bad", None), ("0", math.inf)],
+        [(None, None), ("250", None), ("0.5", None), ("bad", None), ("0", math.inf)],
     )
     def test_only_zero_overrides_the_sdk_parser(
         self, monkeypatch, caplog, value, override
@@ -156,7 +156,13 @@ class TestMetricReaderTimeout:
             otel_exporter.build_otel_exporter(), otel_exporter.OtelTelemetryExporter
         )
 
-        assert reader.call_args.kwargs == {"export_timeout_millis": override}
+        wire = sys.modules[
+            "opentelemetry.exporter.otlp.proto.http.metric_exporter"
+        ].OTLPMetricExporter
+        wire.assert_called_once_with()
+        reader.assert_called_once_with(
+            wire.return_value, export_timeout_millis=override
+        )
         assert not caplog.records
 
     def test_negative_uses_default_and_warns_once(self, monkeypatch, caplog):

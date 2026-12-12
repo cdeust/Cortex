@@ -52,12 +52,12 @@ def _reader_timeout_override() -> float | None:
         return None
     # source: https://opentelemetry.io/docs/specs/otel/configuration/common/#timeout
     # Zero means no reader deadline. The OTLP transport keeps its separate timeout.
-    if timeout == 0:
-        return math.inf
     if timeout < 0:
         _warn_once(_INVALID_TIMEOUT)
         # Passing None here would make the SDK read the negative environment again.
         return 30_000
+    if timeout == 0:
+        return math.inf
     return None
 
 
