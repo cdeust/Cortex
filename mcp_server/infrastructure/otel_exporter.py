@@ -15,29 +15,50 @@ source: ADR-0536"""
 from __future__ import annotations
 
 import logging
+import math
 import os
 import threading
 from typing import Any
 
 logger = logging.getLogger(__name__)
 
-_warned_once = False
+_warned: set[str] = set()
 _warn_lock = threading.Lock()
+_MISSING_SDK = (
+    "OTEL_EXPORTER_OTLP_ENDPOINT is set but opentelemetry-sdk is not "
+    "installed. Install the optional extra to enable OTLP export: "
+    "pip install 'hypermnesia-mcp[otel]'. Local telemetry.jsonl "
+    "logging is unaffected."
+)
+_INVALID_TIMEOUT = "Negative OTEL_METRIC_EXPORT_TIMEOUT ignored; using 30000 ms."
 
 
-def _warn_missing_sdk_once() -> None:
-    """Log the missing-SDK degradation warning exactly once per process."""
-    global _warned_once
+def _warn_once(message: str) -> None:
     with _warn_lock:
-        if _warned_once:
+        if message in _warned:
             return
-        _warned_once = True
-    logger.warning(
-        "OTEL_EXPORTER_OTLP_ENDPOINT is set but opentelemetry-sdk is not "
-        "installed. Install the optional extra to enable OTLP export: "
-        "pip install 'hypermnesia-mcp[otel]'. Local telemetry.jsonl "
-        "logging is unaffected."
-    )
+        _warned.add(message)
+    logger.warning(message)
+
+
+def _reader_timeout_override() -> float | None:
+    """Adapt only the SDK-rejected numeric timeouts. None delegates parsing to it."""
+    raw = os.environ.get("OTEL_METRIC_EXPORT_TIMEOUT")
+    if raw is None:
+        return None
+    try:
+        timeout = float(raw)
+    except ValueError:
+        return None
+    # source: https://opentelemetry.io/docs/specs/otel/configuration/common/#timeout
+    # Zero means no reader deadline. The OTLP transport keeps its separate timeout.
+    if timeout < 0:
+        _warn_once(_INVALID_TIMEOUT)
+        # Passing None here would make the SDK read the negative environment again.
+        return 30_000
+    if timeout == 0:
+        return math.inf
+    return None
 
 
 class OtelTelemetryExporter:
@@ -90,7 +111,7 @@ def build_otel_exporter() -> OtelTelemetryExporter | None:
         postcondition: returns ``None`` when the env var is absent (default
                        OFF, zero behavior change from pre-#122 Cortex) or
                        when ``opentelemetry-sdk`` is not importable (logs one
-                       warning via ``_warn_missing_sdk_once``). Otherwise
+                       warning). Otherwise
                        returns a live ``OtelTelemetryExporter`` backed by a
                        periodic-exporting OTLP metric pipeline; the SDK
                        resolves endpoint/headers/protocol from the standard
@@ -108,12 +129,14 @@ def build_otel_exporter() -> OtelTelemetryExporter | None:
         from opentelemetry.sdk.metrics.export import PeriodicExportingMetricReader  # noqa: PLC0415 — optional-feature probe: ImportError here is a handled degraded mode
         from opentelemetry.sdk.resources import Resource  # noqa: PLC0415 — optional-feature probe: ImportError here is a handled degraded mode
     except ImportError:
-        _warn_missing_sdk_once()
+        _warn_once(_MISSING_SDK)
         return None
 
     service_name = os.environ.get("OTEL_SERVICE_NAME", "cortex-mcp")
     resource = Resource.create({"service.name": service_name})
-    reader = PeriodicExportingMetricReader(OTLPMetricExporter())
+    reader = PeriodicExportingMetricReader(
+        OTLPMetricExporter(), export_timeout_millis=_reader_timeout_override()
+    )
     provider = MeterProvider(resource=resource, metric_readers=[reader])
     meter = provider.get_meter("cortex.telemetry")
     return OtelTelemetryExporter(meter)
