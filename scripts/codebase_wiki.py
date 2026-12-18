@@ -37,6 +37,9 @@ def main() -> int:
         )
         return 1
     launcher._set_import_paths(plugin_root, deps_dir)
+    from mcp_server.hooks.wiring import wire_composition_root  # noqa: PLC0415 — source: issue #560
+
+    wire_composition_root()
     from mcp_server.handlers.codebase_wiki import main as artifact  # noqa: PLC0415 — import only after adding the installed, locked dependency set
 
     return artifact(sys.argv[1:])

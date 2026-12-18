@@ -10,9 +10,9 @@ entry through the plugin's prepared launcher:
 
     python3 "$CLAUDE_PLUGIN_ROOT/scripts/codebase_wiki.py" /path/to/checkout --output-dir /path/to/new-wiki
 
-This launch uses only the ready Python dependency set, not the backend or
-composition root for Cortex's store. It starts no model and does not install or
-update either project.
+This launch uses only the ready Python dependency set. It wires the shared core
+adapters before dispatch, but does not configure a storage backend, open the
+Cortex store, start a model, or install or update either project.
 
 ## Codebase prerequisite
 
