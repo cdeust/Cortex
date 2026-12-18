@@ -284,6 +284,9 @@ start, recall per prompt, capture as you work, checkpoint before compaction, and
 curates itself. In any other stdio MCP host you call the same 57 tools yourself, or 60 when
 the optional `ai-architect-mcp-codebase` and `ai-architect-mcp-spec` integrations are present.
 
+For a deterministic, local repository-to-wiki export, see the
+[one-command Codebase wiki runbook](docs/runbooks/codebase-wiki.md).
+
 ## Does the retrieval work
 
 Measured against a published benchmark, retrieval only. No LLM reader in the loop: the

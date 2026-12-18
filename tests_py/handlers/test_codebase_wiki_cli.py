@@ -1,0 +1,133 @@
+"""Exercise the actual one-command entry point with a local stdio witness."""
+
+from __future__ import annotations
+
+import os
+import re
+import stat
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+FIXTURE = Path(__file__).parents[1] / "fixtures" / "codebase_wiki_stdio.py"
+pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX fixture shebang")
+
+
+def _invoke(checkout, output, binary, live):
+    # source: the local stdio witness has no I/O beyond the scratch tree.
+    return subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "mcp_server.handlers.codebase_wiki",
+            str(checkout),
+            "--output-dir",
+            str(output),
+            "--codebase-bin",
+            str(binary),
+        ],
+        env={
+            **os.environ,
+            "CLAUDE_DIR": str(live),
+            "DATABASE_URL": "not-a-live-database",
+            "CORTEX_TEST_CREDENTIAL_MARKER": "not-a-real-credential",
+            "TMPDIR": str(output.parent),
+        },
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=False,
+    )
+
+
+def _run_cli(tmp_path, mode, *, old=False, existing=False):
+    checkout = tmp_path / mode
+    checkout.mkdir()
+    if mode != "empty":
+        (checkout / "example.py").write_text(
+            "def calculate(): return 42\n", encoding="utf-8"
+        )
+    live = tmp_path / "live-claude"
+    live.mkdir()
+    sentinel = live / "live-store"
+    sentinel.write_text("unchanged", encoding="utf-8")
+    bin_dir = tmp_path / ("old-bin" if old else "current-bin")
+    bin_dir.mkdir()
+    binary = bin_dir / "ai-architect-mcp-codebase"
+    binary.write_text(f"#!{sys.executable}\n" + FIXTURE.read_text(), encoding="utf-8")
+    binary.chmod(0o700)
+    output = tmp_path / "wiki"
+    if existing:
+        output.mkdir()
+        (output / "index.md").write_text("keep this", encoding="utf-8")
+    run = _invoke(checkout, output, binary, live)
+    assert [item.name for item in live.iterdir()] == ["live-store"]
+    assert sentinel.read_text(encoding="utf-8") == "unchanged"
+    assert not list(tmp_path.glob("cortex-codebase-wiki-*"))
+    return run, output
+
+
+def test_new_checkout_prints_index_and_every_link_resolves(tmp_path):
+    run, output = _run_cli(tmp_path, "nominal")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [str((output / "index.md").resolve())]
+    assert run.stderr == ""
+    # source: ADR-1112 (private outputs on POSIX).
+    assert stat.S_IMODE(output.stat().st_mode) == 0o700
+    assert stat.S_IMODE((output / "index.md").stat().st_mode) == 0o600
+    index = (output / "index.md").read_text(encoding="utf-8")
+    links = re.findall(r"\[[^]]+\]\(([^)]+)\)", index)
+    assert len(links) == 2  # source: fixture exports two communities and one process.
+    assert "Communities: 2." in index
+    assert {file.name for file in output.iterdir()} == {*links, "index.md"}
+    for link in links:
+        page = output / link
+        assert page.is_file()
+        assert "src/example.py" in page.read_text(encoding="utf-8")
+
+
+def test_empty_checkout_has_an_index_and_explicit_zero(tmp_path):
+    run, output = _run_cli(tmp_path, "empty")
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [str((output / "index.md").resolve())]
+    assert run.stderr == ""
+    assert {file.name for file in output.iterdir()} == {"index.md"}
+    assert "Communities: 0." in (output / "index.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    ("mode", "diagnostic"),
+    [
+        ("missing-graph", "Run index_codebase"),
+        ("missing-index", "Missing index result. Run index_codebase"),
+        ("missing-resolve", "Missing resolve result. Run resolve_graph"),
+        ("missing-cluster", "Missing cluster result. Run cluster_graph"),
+        ("wrong-hash", "does not match the export SHA-256"),
+        ("wrong-count", "community count differs from cluster_graph"),
+    ],
+)
+def test_missing_or_unproven_input_never_publishes(tmp_path, mode, diagnostic):
+    run, output = _run_cli(tmp_path, mode)
+    assert run.returncode == 1
+    assert diagnostic in run.stderr
+    assert run.stdout == ""
+    assert not output.exists()
+
+
+def test_old_binary_refuses_before_index(tmp_path):
+    run, output = _run_cli(tmp_path, "nominal", old=True)
+    assert run.returncode == 1
+    assert "Missing Codebase capability: export_wiki_skeleton" in run.stderr
+    assert "Codebase #538" in run.stderr
+    assert run.stdout == ""
+    assert not output.exists()
+
+
+def test_existing_output_directory_is_not_touched(tmp_path):
+    run, output = _run_cli(tmp_path, "nominal", existing=True)
+    assert run.returncode == 1
+    assert "Choose a new wiki directory" in run.stderr
+    assert run.stdout == ""
+    assert (output / "index.md").read_text(encoding="utf-8") == "keep this"
