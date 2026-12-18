@@ -12,29 +12,67 @@ from pathlib import Path
 import pytest
 
 FIXTURE = Path(__file__).parents[1] / "fixtures" / "codebase_wiki_stdio.py"
+PLUGIN_ENTRY = Path(__file__).parents[2] / "scripts" / "codebase_wiki.py"
+_PLUGIN_WITHOUT_STORE = """
+import runpy
+import sys
+from pathlib import Path
+
+
+class NoStoreDependencies:
+    def find_spec(self, fullname, *_args):
+        if fullname in {
+            "mcp_server.infrastructure.backend_resolution",
+            "mcp_server.infrastructure.memory_store",
+            "mcp_server.infrastructure.pg_store",
+            "mcp_server.infrastructure.sqlite_store",
+        }:
+            raise AssertionError(f"wiki launcher imported {fullname}")
+
+
+sys.meta_path.insert(0, NoStoreDependencies())
+entry = sys.argv.pop(1)
+sys.path.insert(0, str(Path(entry).parent))
+import launcher_deps
+# This isolated test interpreter already supplies the dependencies.
+launcher_deps.set_ready = lambda *_args: True
+runpy.run_path(entry, run_name="__main__")
+"""
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="POSIX fixture shebang")
 
 
-def _invoke(checkout, output, binary, live):
+def _invoke(checkout, output, binary, live, *, plugin=False):
+    if plugin:
+        command = ["-c", _PLUGIN_WITHOUT_STORE, str(PLUGIN_ENTRY)]
+        env = {
+            "HOME": str(live),
+            "PATH": os.defpath,
+            "TMPDIR": str(output.parent),
+            "CLAUDE_PLUGIN_DATA": str(live / "plugin-data"),
+            "CORTEX_CLAUDE_DIR": str(live),
+            "CORTEX_RERANKER_OFFLINE": "1",
+        }
+    else:
+        command = ["-m", "mcp_server.handlers.codebase_wiki"]
+        env = {
+            **os.environ,
+            "CLAUDE_DIR": str(live),
+            "DATABASE_URL": "not-a-live-database",
+            "CORTEX_TEST_CREDENTIAL_MARKER": "not-a-real-credential",
+            "TMPDIR": str(output.parent),
+        }
     # source: the local stdio witness has no I/O beyond the scratch tree.
     return subprocess.run(
         [
             sys.executable,
-            "-m",
-            "mcp_server.handlers.codebase_wiki",
+            *command,
             str(checkout),
             "--output-dir",
             str(output),
             "--codebase-bin",
             str(binary),
         ],
-        env={
-            **os.environ,
-            "CLAUDE_DIR": str(live),
-            "DATABASE_URL": "not-a-live-database",
-            "CORTEX_TEST_CREDENTIAL_MARKER": "not-a-real-credential",
-            "TMPDIR": str(output.parent),
-        },
+        env=env,
         capture_output=True,
         text=True,
         timeout=15,
@@ -42,7 +80,7 @@ def _invoke(checkout, output, binary, live):
     )
 
 
-def _run_cli(tmp_path, mode, *, old=False, existing=False):
+def _run_cli(tmp_path, mode, *, old=False, existing=False, plugin=False):
     checkout = tmp_path / mode
     checkout.mkdir()
     if mode != "empty":
@@ -62,7 +100,7 @@ def _run_cli(tmp_path, mode, *, old=False, existing=False):
     if existing:
         output.mkdir()
         (output / "index.md").write_text("keep this", encoding="utf-8")
-    run = _invoke(checkout, output, binary, live)
+    run = _invoke(checkout, output, binary, live, plugin=plugin)
     assert [item.name for item in live.iterdir()] == ["live-store"]
     assert sentinel.read_text(encoding="utf-8") == "unchanged"
     assert not list(tmp_path.glob("cortex-codebase-wiki-*"))
@@ -86,6 +124,14 @@ def test_new_checkout_prints_index_and_every_link_resolves(tmp_path):
         page = output / link
         assert page.is_file()
         assert "src/example.py" in page.read_text(encoding="utf-8")
+
+
+def test_plugin_exports_without_importing_store_or_backend(tmp_path):
+    run, output = _run_cli(tmp_path, "nominal", plugin=True)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines() == [str((output / "index.md").resolve())]
+    assert run.stderr == ""
+    assert (output / "community-1.md").is_file()
 
 
 def test_empty_checkout_has_an_index_and_explicit_zero(tmp_path):
