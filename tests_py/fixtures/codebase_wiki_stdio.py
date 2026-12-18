@@ -32,12 +32,13 @@ def analyze(args):
     graph = scratch / "graph"
     if mode != "missing-graph":
         graph.mkdir()
+    counts = {"empty": 0, "unparseable": 1}
     stats = {
         "status": "ok",
         "graph_path": str(graph),
         "index": {},
         "resolve": {},
-        "cluster": {"community_count": 0 if mode == "empty" else 2},
+        "cluster": {"community_count": counts.get(mode, 2)},
     }
     for phase in ("index", "resolve", "cluster"):
         if mode == "missing-" + phase:
@@ -56,6 +57,8 @@ def export(graph, mode):
         "coverage": [],
     }
     pages = [] if mode == "empty" else [community, community | {"title": "Another"}]
+    if mode == "unparseable":
+        pages = [community | {"members": []}]
     pages.append({"kind": "process", "title": "Not a community"})
     raw = json.dumps({"schema_version": SCHEMA, "pages": pages}).encode()
     artifact = graph.parent / "wiki_skeleton.json"

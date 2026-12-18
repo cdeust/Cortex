@@ -36,6 +36,8 @@ def ingest_skeleton(
         raise WikiInputError(
             "The wiki skeleton community count differs from cluster_graph."
         )
+    if any(not isinstance(page.get("members"), list) for page in communities):
+        raise WikiInputError("The wiki skeleton has no valid community member list.")
     return communities
 
 
@@ -56,10 +58,13 @@ def documents(
             name,
             f"# Community {number}\n\n## Structural evidence\n\n{_evidence(page)}\n",
         )
-    heading = f"# Codebase wiki\n\nCommunities: {len(pages)}.\n"
-    body = (
-        "\n".join(rows)
-        if rows
-        else "No communities: empty or unparseable input, or no clusterable symbols."
+    members = sum(len(page["members"]) for page in pages)
+    heading = (
+        f"# Codebase wiki\n\nCommunities: {len(pages)}. Citable members: {members}.\n"
     )
-    yield "index.md", f"{heading}\n{body}\n"
+    if members == 0:
+        rows[:0] = [
+            "No citable symbols in the exported graph.",
+            "",
+        ]
+    yield "index.md", f"{heading}\n" + "\n".join(rows).rstrip() + "\n"

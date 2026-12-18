@@ -97,6 +97,15 @@ def test_empty_checkout_has_an_index_and_explicit_zero(tmp_path):
     assert "Communities: 0." in (output / "index.md").read_text(encoding="utf-8")
 
 
+def test_unparseable_checkout_can_have_an_empty_upstream_community(tmp_path):
+    run, output = _run_cli(tmp_path, "unparseable")
+    assert run.returncode == 0, run.stderr
+    index = (output / "index.md").read_text(encoding="utf-8")
+    assert "Communities: 1. Citable members: 0." in index
+    assert "No citable symbols" in index
+    assert (output / "community-1.md").is_file()
+
+
 @pytest.mark.parametrize(
     ("mode", "diagnostic"),
     [

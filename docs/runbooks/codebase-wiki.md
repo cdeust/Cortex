@@ -72,11 +72,14 @@ also produced a valid index with zero communities for an empty tree. The
 prepared dependency set was isolated; a separate invocation with no dependency
 set returned the explicit preparation diagnostic with no installer started.
 Both runs left the temporary store sentinel unchanged and cleared the graph
-working directory. Codebase emitted its startup banner and no warnings.
+working directory. An incomplete Python file produced one upstream community
+with no members: the index retains that community and explicitly reports zero
+citable members and no structural claims. Codebase emitted its startup banner
+and no warnings.
 
 Re-run the automated contracts:
 
     python -m pytest --noconftest --override-ini addopts= -q -p no:randomly -o asyncio_default_fixture_loop_scope=function tests_py/handlers/test_codebase_wiki_cli.py tests_py/scripts/test_codebase_wiki_launcher.py
 
-12 passed. This is a functional control, not a head-to-head benchmark. No full
+13 passed. This is a functional control, not a head-to-head benchmark. No full
 hosted pipeline result or released upstream artifact is claimed.
