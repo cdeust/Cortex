@@ -15,9 +15,9 @@ from pathlib import Path
 import pytest
 
 _SCRIPTS = Path(__file__).resolve().parents[2] / "scripts"
-_STORE_REACHING = re.compile(
-    r"^\s*from mcp_server\.handlers|get_shared_store|MemoryStore\(", re.M
-)
+_STORE_ACCESS = re.compile(r"get_shared_store|MemoryStore\(")
+_HANDLER_IMPORT = re.compile(r"^[ \t]*from mcp_server\.handlers[^\n]*", re.M)
+_FILE_ONLY_IMPORT = "from mcp_server.handlers.codebase_wiki import main as artifact"
 _SETTLE_EXEMPT = {
     # Refuses to start unless DATABASE_URL names its own nonexistent socket.
     "collect_response_budget_payloads.py",
@@ -26,15 +26,34 @@ _SETTLE_EXEMPT = {
 }
 
 
+def _reaches_store(source: str) -> bool:
+    # Cortex #357: exclude only the artifact API import, not its launcher.
+    # The fresh plugin CLI test verifies it runs without any backend/store imports.
+    return bool(_STORE_ACCESS.search(source)) or any(
+        line.partition("#")[0].strip() != _FILE_ONLY_IMPORT
+        for line in _HANDLER_IMPORT.findall(source)
+    )
+
+
 def test_every_script_reaching_the_store_settles_the_backend():
-    missing = [
-        path.name
-        for path in sorted(_SCRIPTS.glob("*.py"))
-        if path.name not in _SETTLE_EXEMPT
-        and _STORE_REACHING.search(path.read_text())
-        and "settle_for_command(" not in path.read_text()
-    ]
+    missing = []
+    for path in sorted(_SCRIPTS.glob("*.py")):
+        if path.name in _SETTLE_EXEMPT:
+            continue
+        source = path.read_text(encoding="utf-8")
+        if _reaches_store(source) and "settle_for_command(" not in source:
+            missing.append(path.name)
     assert missing == []
+
+
+def test_artifact_handler_import_only_excludes_that_import():
+    assert not _reaches_store(_FILE_ONLY_IMPORT)
+    for additional in (
+        "get_shared_store()",
+        "MemoryStore()",
+        "from mcp_server.handlers.groomer import main",
+    ):
+        assert _reaches_store(_FILE_ONLY_IMPORT + "\n" + additional)
 
 
 @pytest.mark.parametrize("name", ["groomer", "cortex_ingest", "dev_run_ingest"])
