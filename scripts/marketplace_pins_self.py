@@ -23,7 +23,7 @@ FROZEN_PINS = {
 
 def check_self_pin(name: str, source: str, pin: str, root: Path) -> list[str]:
     failures: list[str] = []
-    plugin_json = root / source / ".claude-plugin" / "plugin.json"
+    plugin_json = root / source / ".claude-plugin/plugin.json"
     if not plugin_json.is_file():
         plugin_json = root / source / "plugin.json"
     if plugin_json.is_file():

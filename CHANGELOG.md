@@ -303,9 +303,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   still there. The gate now reads facts: the version that the registry serves, whether
   the tag of this version is there, and whether the release run that the tag started
   goes on. The registry may be behind before the tag and during its release, and at no
-  other time; a newer version always fails, and what cannot be read is named. The
-  answers come from `scripts/decisions/registry_version.tsv`, which
-  ai-architect-mcp-codebase proves and shares.
+  other time; a newer version always fails, and what cannot be read is named. When the
+  release is over and the registry is still behind, the gate asks it once more, and only
+  this very version passes then. The answers come from
+  `scripts/decisions/registry_version.tsv`, which ai-architect-mcp-codebase proves and
+  shares.
+- `scripts/check_marketplace_pins.py` fails when it has nothing to compare: no
+  `server.json`, no name in it, or no version for this repository in the marketplace
+  manifest. It said "All marketplace pins current." and had not asked the registry.
 - `scripts/check_marketplace_pins.py` sent the token of GitHub to the MCP registry, with
   the headers that it sends to GitHub. The token now goes to GitHub alone.
 - `docs/agent-guidance.md` said that a workflow runs `scripts/check_marketplace_pins.py`.

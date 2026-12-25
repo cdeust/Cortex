@@ -4,7 +4,7 @@
 
 Status: accepted; preserved from the existing implementation during issue #514.
 
-Records here that describe `PENDING_REGISTRY`, `list_registry_versions` or what the gate says of another version are superseded by ADR-1147; the others stand.
+Records here that describe `PENDING_REGISTRY`, `list_registry_versions`, what the gate says of another version, or that an absent `server.json` or name skips the check are superseded by ADR-1147; the others stand.
 
 These are historical implementation records, not new algorithm or threshold choices.
 Source: `scripts/marketplace_pins_registry.py`; original SHA-256 `ca99d6355c792d81455f47510d2d0ff1272a27daee06ad61dcccf169a504a567`.

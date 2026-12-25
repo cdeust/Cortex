@@ -10,7 +10,7 @@ title: The registry check takes its answer from a proved table, and no list excu
 
 ## Status
 
-accepted. Amends ADR-0756: its record of `PENDING_REGISTRY` no longer describes the code. The checks of `server.json` in ADR-0756 stand.
+accepted. Amends ADR-0756: its record of `PENDING_REGISTRY` no longer describes the code, and neither does the sentence that an absent `server.json`, or one without a name, skips the check. The other checks of `server.json` in ADR-0756 stand.
 
 ## Context
 
@@ -30,8 +30,8 @@ Three more faults were in the same file.
    | --- | --- |
    | the same version | says nothing |
    | an older one, or none, and the tag of this version is not there | gives a notice |
-   | an older one, or none, and a run of `release.yml` that the push of the tag started is queued or in progress | gives a notice: it waits |
-   | an older one, or none, and no such run | fails |
+   | an older one, or none, and a run of `release.yml` that the push of the tag started goes on | gives a notice: it waits |
+   | an older one, or none, and no such run | asks the registry again, and fails unless it has this version now |
    | a newer one | fails, always |
    | another text of the same rank, where only the build differs | fails |
    | another text, and one of the two is no semantic version | fails |
@@ -42,13 +42,15 @@ Three more faults were in the same file.
    - The registry answers in another form: a failure. Every later run would get the same answer and check nothing.
    - GitHub does not say whether the tag is there, or whether its run goes on: a failure. This is asked only once the registry is known to be behind, so a difference was seen and nothing excuses it.
 
-3. A tag is absent when GitHub answers with a list that does not have it. A run goes on when GitHub gives it a status of one that has not ended. Neither is guessed from an error or from a word that nobody knows. The tags of the local clone are not read for this: `actions/checkout` fetches none.
+3. A tag is absent when GitHub answers with a list that does not have it. A run goes on when GitHub says that it is `requested`, `queued`, `pending` or `in_progress`: each of these goes on by itself. A run that is `waiting` stands before a protection rule of its environment, such as an approval. A person has to act first, and a notice would hide that, so it does not count. Neither the tag nor the run is guessed from an error or from a word that nobody knows. The tags of the local clone are not read for this: `actions/checkout` fetches none.
 
-4. The registry can get the new version between the two questions. When no run goes on, it is asked a second time before the gate fails.
+4. The release can end, and the registry can get the new version, between the questions. So when no run goes on, the registry is asked a second time, and the table has the answer for that too. Only the same version passes then. An older version, none, a newer one, another one of the same rank and one that nobody can compare all fail, each with what the registry serves now. An answer in another form fails, and so does no answer: the difference was seen at the first question, and the release is over.
 
 5. The table is `scripts/decisions/registry_version.tsv`. The program `rattle/registry_version` of ai-architect-mcp-codebase prints it, and its proof is made there. This repository has no proof job, so it holds a copy of the table and of its reader, `scripts/ci_decisions.py`, byte for byte. The job `canonical-drift` of that repository compares them every week, with the other files of the gate. Nobody edits the table or its reader here: a change is made and proved there, then copied.
 
 6. The token goes to `api.github.com` alone. The registry is asked for the latest version of the full name of the server.
+
+7. The gate fails when it has nothing to compare: no `server.json`, no name in it, or no version for this repository in `.claude-plugin/marketplace.json`. ADR-0756 let the first two pass, for a repository that does not publish to the registry. The two repositories that have the gate do. Without this, the gate said "All marketplace pins current." and had asked nothing.
 
 ## Consequences
 

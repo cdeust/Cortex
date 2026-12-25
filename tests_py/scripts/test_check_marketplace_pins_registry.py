@@ -10,17 +10,25 @@ import contextlib
 import io
 import itertools
 import json
+import sys
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 
+from tests_py.scripts._marketplace_pins_services import NAME, Services, served
 from tests_py.scripts._marketplace_pins_test_loader import gate
+
+import ci_decisions  # noqa: E402  # isort: skip  (the gate puts scripts/ on the path)
 
 
 class TestRegistrySurface(unittest.TestCase):
-    def test_absent_server_json_is_not_a_failure(self):
+    def test_a_repository_without_server_json_fails(self):
+        """The registry is not asked, so nothing says that it is current."""
         with TemporaryDirectory() as d:
-            self.assertEqual(gate.check_registry_surface(Path(d), "1.0.0"), ([], []))
+            failures, notices = gate.check_registry_surface(Path(d), "1.0.0")
+        self.assertEqual((len(failures), notices), (1, []))
+        self.assertIn("REGISTRY_NAME_MISSING", failures[0])
 
     def test_a_server_without_a_name_fails_beside_its_schema(self):
         """Nothing can be asked of the registry for it, now or in a later run."""
@@ -81,6 +89,25 @@ class TestOrderOfVersions(unittest.TestCase):
                 self.assertIsNone(gate.compare_versions("1.0.0", text))
 
 
+class TestTheWordsOfTheTable(unittest.TestCase):
+    """The table says by the beginning of a word whether it is a notice or a failure."""
+
+    ASK = {"behind", "ask_again"}
+
+    def test_each_word_asks_or_ends_the_check_and_has_its_text(self):
+        registry = sys.modules[gate.check_registry_version.__module__]
+        words = {
+            answer
+            for name in ("served", "release", "again")
+            for _, answer in ci_decisions.section_of("registry_version", name).lines
+        }
+        self.assertEqual(words - {"pass", *self.ASK}, {*registry.SAYS})
+        for word, text in registry.SAYS.items():
+            with self.subTest(word):
+                begins = "notice_" if text.startswith("NOTICE: ") else "fail_"
+                self.assertTrue(word.startswith(begins))
+
+
 class TestTheLastLine(unittest.TestCase):
     def said(self, failures: list[str], notices: list[str]) -> tuple[int, str]:
         with contextlib.redirect_stdout(io.StringIO()) as text:
@@ -100,6 +127,40 @@ class TestTheLastLine(unittest.TestCase):
         self.assertTrue(
             text.startswith("NOTICE: three\nONE\nTWO\n\n2 failure(s)."), text
         )
+
+
+class TestTheWholeProgram(unittest.TestCase):
+    def run_it(self, entry: dict, server: dict | None, services: Services):
+        """The exit code and the lines of the program for this repository."""
+        with TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as t:
+            marketplace = Path(d) / ".claude-plugin/marketplace.json"
+            marketplace.parent.mkdir()
+            marketplace.write_text(json.dumps({"plugins": [entry]}))
+            if server:
+                (Path(d) / "server.json").write_text(json.dumps(server))
+            with (
+                mock.patch.object(gate, "MARKETPLACE", marketplace),
+                mock.patch("urllib.request.urlopen", services.open),
+            ):
+                return gate.main(), t.getvalue().splitlines()
+
+    def test_all_is_current_only_once_the_registry_was_compared(self):
+        own = {"name": "p", "source": "./"}
+        server = {"name": NAME, "version": "1.2.0", "description": "A description."}
+        services = Services(registry=served("1.2.0"))
+        current = (0, ["All marketplace pins current."])
+        self.assertEqual(
+            self.run_it({**own, "version": "1.2.0"}, server, services), current
+        )
+        for entry, there, said in (
+            ({**own, "version": "1.2.0"}, None, "REGISTRY_NAME_MISSING: "),
+            (own, server, "OWN_PIN_MISSING: "),
+        ):
+            with self.subTest(said):
+                code, lines = self.run_it(entry, there, Services())
+                self.assertEqual(code, 1)
+                self.assertTrue(lines[0].startswith(said), lines)
+                self.assertNotIn(current[1][0], lines)
 
 
 class TestServerJsonSchema(unittest.TestCase):

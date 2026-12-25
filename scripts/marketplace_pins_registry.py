@@ -5,6 +5,10 @@ What the gate says is no choice of this file. It reads the facts, and the table
 table is what the program rattle/registry_version of ai-architect-mcp-codebase
 prints, and that program is proved there. Nobody keeps a list of what is excused.
 
+A word of the table is an order: `behind` asks for the release, `ask_again` asks the
+registry once more, `pass` ends without a word, and `notice_` and `fail_` begin the
+others. The proof reads the words by the same rule (its proofs/Words.antt).
+
 source: ADR-0756 (server.json), ADR-1147 (the rule)"""
 
 from __future__ import annotations
@@ -37,9 +41,12 @@ OFFICIAL = "io.modelcontextprotocol.registry/official"
 # The token of GitHub is not for the registry, so it is not among these.
 REGISTRY_HEADERS = {"Accept": "application/json", "User-Agent": "pin-gate"}
 
-# A run that GitHub says has not ended. A word that is not here excuses nothing.
-# source: https://docs.github.com/en/rest/actions/workflow-runs, the values of `status`
-UNDER_WAY = frozenset({"queued", "in_progress", "waiting", "pending", "requested"})
+# What GitHub says of a run that goes on by itself: made and not queued yet, queued, at
+# the front of the queue, in progress. No other word excuses anything. A run that is
+# `waiting` stands before a protection rule of its environment, such as an approval: a
+# person has to act first, and a notice would hide that.
+# source: https://docs.github.com/en/pull-requests/reference/status-checks
+UNDER_WAY = frozenset({"requested", "queued", "pending", "in_progress"})
 
 GITHUB_REPOSITORY = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?/?")
 
@@ -53,6 +60,9 @@ SAYS = {
     "{version}: it waits for the release of {tag}, which goes on",
     "fail_not_served": "REGISTRY_VERSION_STALE: {name}: the MCP registry serves "
     "{served}, this repository is at {version}, and no release of {tag} goes on",
+    "fail_silent_since": "REGISTRY_VERSION_STALE: {name}: the MCP registry served "
+    "{served}, this repository is at {version}, and no release of {tag} goes on; asked "
+    "again, the registry gave {why}",
     "fail_newer": "REGISTRY_VERSION_AHEAD: {name}: the MCP registry serves {served}, "
     "and this repository is only at {version}",
     "fail_same_rank": "REGISTRY_VERSION_SAME_RANK: {name}: the MCP registry serves "
@@ -115,21 +125,19 @@ def latest_registry_version(name: str) -> str | None:
     return None
 
 
-def _served(version: str, registry: Reading) -> str:
-    """What the version of the registry amounts to, beside that of the repository."""
+def _compared(version: str, registry: Reading) -> dict[str, bool]:
+    """The facts of this answer of the registry, beside the repository's version."""
     there = registry.value
     order = compare_versions(there, version) if isinstance(there, str) else None
-    return decide(
-        "registry_version",
-        "served",
-        answered=registry.answered,
-        understood=registry.understood,
-        listed=there is not None,
-        same_text=there == version,
-        comparable=order is not None,
-        newer=order == 1,
-        older=order == -1,
-    )
+    return {
+        "answered": registry.answered,
+        "understood": registry.understood,
+        "listed": there is not None,
+        "same_text": there == version,
+        "comparable": order is not None,
+        "newer": order == 1,
+        "older": order == -1,
+    }
 
 
 def _counts(run: ReleaseRun, tag: str) -> bool:
@@ -172,17 +180,20 @@ def check_registry_version(name: str, version: str, repository: object):
     None when the registry serves the same one."""
     tag = f"v{version}"
     registry = _read(lambda: latest_registry_version(name))
-    said, why = _served(version, registry), registry.why
+    served, why = registry.value, registry.why
+    said = decide("registry_version", "served", **_compared(version, registry))
     if said == "behind":
         said, why = _release(repository, tag)
-    if said == "fail_not_served":
-        # The registry can have got the version since it was asked, and it answers from
-        # a cache: it is asked again before this fails.
-        later = _served(version, _read(lambda: latest_registry_version(name)))
-        said = later if later == "pass" else said
+    if said == "ask_again":
+        # The release can have ended since the first question, and the registry answers
+        # from a cache.
+        again = _read(lambda: latest_registry_version(name))
+        said = decide("registry_version", "again", **_compared(version, again))
+        # Without a new answer, the first one is what is known.
+        served, why = (again.value if again.understood else served), again.why
     if said == "pass":
         return None, None
-    served = "no version" if registry.value is None else registry.value
+    served = "no version" if served is None else served
     text = SAYS[said].format(
         name=name, version=version, tag=tag, served=served, why=why
     )
@@ -229,16 +240,14 @@ def check_registry_surface(root: Path, primary_pin: str):
         public MCP registry actually serves, AND server.json's own schema
         validity (description length).
 
-    source: ADR-0756"""
-    server_json = root / "server.json"
-    if not server_json.is_file():
-        return [], []
+    source: ADR-0756 (what is compared), ADR-1147 (no file, and no name)"""
     failures = check_server_json_schema(root)
-    manifest = json.loads(server_json.read_text())
+    server_json = root / "server.json"
+    manifest = json.loads(server_json.read_text()) if server_json.is_file() else {}
     if not (name := manifest.get("name")):
         # Nothing could be compared, in this run or in any later one.
         unnamed = (
-            "REGISTRY_NAME_MISSING: server.json has no name to ask the registry for"
+            "REGISTRY_NAME_MISSING: no server.json with a name to ask the registry for"
         )
         return [*failures, unnamed], []
     repository = (manifest.get("repository") or {}).get("url")

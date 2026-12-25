@@ -72,7 +72,8 @@ no stored secret) and cross-checked by `check_marketplace_pins.py` against
 the version of the marketplace pin. No list says what may differ (ADR-1147): a
 registry that is behind gets a notice before the tag and while the release run
 of the tag goes on, and fails after it (`REGISTRY_VERSION_STALE`); one that is
-ahead always fails (`REGISTRY_VERSION_AHEAD`). The answers are in
+ahead always fails (`REGISTRY_VERSION_AHEAD`). A release run that waits for an
+approval does not count as one that goes on. The answers are in
 `scripts/decisions/registry_version.tsv`, which ai-architect-mcp-codebase
 proves. That file, `scripts/ci_decisions.py` and the scripts of the gate are the
 same in both repositories: change them in both. Source: 2026-08-10,

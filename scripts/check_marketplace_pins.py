@@ -53,9 +53,7 @@ __all__ = [
     "tags_between",
 ]
 
-MARKETPLACE = (
-    Path(__file__).resolve().parent.parent / ".claude-plugin" / "marketplace.json"
-)
+MARKETPLACE = Path(__file__).resolve().parent.parent / ".claude-plugin/marketplace.json"
 
 
 # source: ADR-0714
@@ -170,6 +168,12 @@ def main() -> int:
         reg_failures, reg_notices = check_registry_surface(root, primary_pin)
         failures.extend(reg_failures)
         notices.extend(reg_notices)
+    else:
+        failures.append(
+            "OWN_PIN_MISSING: no entry of marketplace.json gives this repository "
+            "('./') a version, so server.json, manifest.json and the MCP registry "
+            "are compared with nothing"
+        )
     return _report(failures, notices)
 
 

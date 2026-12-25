@@ -107,7 +107,7 @@ class TestAnOlderVersion(RegistryRule):
         self.notes(services, f"no tag {TAG}")
 
     def test_while_the_release_of_the_tag_goes_on_it_is_a_notice(self):
-        for status in ("queued", "in_progress", "waiting", "pending", "requested"):
+        for status in ("requested", "queued", "pending", "in_progress"):
             with self.subTest(status):
                 going = runs(ENDED, ("push", TAG, status))
                 services = Services(
@@ -122,6 +122,8 @@ class TestAnOlderVersion(RegistryRule):
             runs(("push", "v4.17.1", "in_progress")),
             runs(("workflow_dispatch", TAG, "in_progress")),
             runs(("push", TAG, "a word that nobody knows")),
+            # A person has to approve it first, and may never do so.
+            runs(("push", TAG, "waiting")),
         ):
             with self.subTest(said):
                 services = Services(registry=served("4.17.1"), tag=tags(TAG), runs=said)
@@ -134,22 +136,44 @@ class TestAnOlderVersion(RegistryRule):
         ended = Services(registry=nothing, tag=tags(TAG), runs=runs(ENDED))
         self.fails(ended, "REGISTRY_VERSION_STALE")
 
-    def test_a_release_that_ends_between_two_questions_passes(self):
-        services = Services(
-            registry=Turns([served("4.17.1"), served(VERSION)]),
-            tag=tags(TAG),
-            runs=runs(ENDED),
+
+class TestTheSecondQuestion(RegistryRule):
+    """The registry is behind and no release goes on: it is asked once more."""
+
+    def asked_again(self, second: object, version: str = VERSION) -> Services:
+        return Services(
+            registry=Turns([served("4.17.1"), second]),
+            tag=tags(f"v{version}"),
+            runs=runs(("push", f"v{version}", "completed")),
         )
+
+    def test_a_release_that_ends_between_two_questions_passes(self):
+        services = self.asked_again(served(VERSION))
         self.assertEqual(check(services, VERSION), ([], []))
         self.assertEqual(services.asked(), ["registry", "tag", "runs", "registry"])
 
-    def test_a_silence_at_the_second_question_excuses_nothing(self):
-        services = Services(
-            registry=Turns([served("4.17.1"), refusal(503)]),
-            tag=tags(TAG),
-            runs=runs(ENDED),
-        )
-        self.fails(services, "REGISTRY_VERSION_STALE")
+    def test_one_that_is_still_behind_fails_with_what_it_serves_now(self):
+        for second, now in ((served("4.17.1-rc.1"), "4.17.1-rc.1"), (served(), "no")):
+            with self.subTest(now):
+                said = self.fails(self.asked_again(second), "REGISTRY_VERSION_STALE")
+                self.assertIn(f"serves {now}", said)
+
+    def test_a_silence_excuses_nothing_and_is_said(self):
+        services = self.asked_again(refusal(503))
+        said = self.fails(services, "REGISTRY_VERSION_STALE")
+        self.assertIn("4.17.1", said)
+        self.assertIn("no answer (HTTP 503)", said)
+
+    def test_any_other_answer_is_said_as_it_is(self):
+        for second, version, name, words in (
+            (served("4.17.3"), VERSION, "REGISTRY_VERSION_AHEAD", "4.17.3"),
+            (served(VERSION), f"{VERSION}+b", "REGISTRY_VERSION_SAME_RANK", VERSION),
+            (served("2026a"), VERSION, "REGISTRY_VERSION_NOT_COMPARABLE", "2026a"),
+            (refusal(404), VERSION, "REGISTRY_NOT_UNDERSTOOD", "HTTP 404"),
+        ):
+            with self.subTest(name):
+                services = self.asked_again(second, version)
+                self.assertIn(words, self.fails(services, name, version))
 
 
 class TestWhatCannotBeRead(RegistryRule):
