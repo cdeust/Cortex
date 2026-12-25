@@ -20,6 +20,43 @@ if _scripts_dir not in sys.path:
 from marketplace_pins_http import API_TIMEOUT_S  # noqa: E402
 
 
+# source: https://semver.org/spec/v2.0.0.html, the regular expression that its last
+# question suggests, without the group of the build
+_IDENTIFIER = r"(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)"
+SEMANTIC_VERSION = re.compile(
+    r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)"
+    rf"(?:-({_IDENTIFIER}(?:\.{_IDENTIFIER})*))?"
+    r"(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?",
+    re.ASCII,
+)
+
+
+def _precedence(version: str) -> tuple | None:
+    """What orders this version; None when it is no semantic version.
+
+    source: https://semver.org/spec/v2.0.0.html, items 10 (a build has no part in it)
+    and 11 (a pre-release comes before its release, a number before a word, and a
+    shorter list before a longer one that begins with it)"""
+    if not (found := SEMANTIC_VERSION.fullmatch(version)):
+        return None
+    *numbers, before = found.groups()
+    identifiers = before.split(".") if before else []
+    return (
+        tuple(int(number) for number in numbers),
+        not identifiers,
+        tuple((0, int(i), "") if i.isdigit() else (1, 0, i) for i in identifiers),
+    )
+
+
+def compare_versions(one: str, other: str) -> int | None:
+    """1 when `one` comes after `other`, -1 before, 0 at the same rank; None when one
+    of the two is no semantic version."""
+    ranks = _precedence(one), _precedence(other)
+    if None in ranks:
+        return None
+    return (ranks[0] > ranks[1]) - (ranks[0] < ranks[1])
+
+
 def parse_semver(tag: str) -> tuple[int, ...] | None:
     """'v2.34.0' / '2.34.0' -> (2, 34, 0); None when not semver."""
     m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", tag.strip())

@@ -296,6 +296,20 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- No list excuses what the MCP registry serves any more (ADR-1147).
+  `scripts/marketplace_pins_registry.py` had a list of names, `PENDING_REGISTRY`, and a
+  name in it excused any difference: a registry ahead of the repository, and one that a
+  release never reached. The entry of this server, written for a release of August, was
+  still there. The gate now reads facts: the version that the registry serves, whether
+  the tag of this version is there, and whether the release run that the tag started
+  goes on. The registry may be behind before the tag and during its release, and at no
+  other time; a newer version always fails, and what cannot be read is named. The
+  answers come from `scripts/decisions/registry_version.tsv`, which
+  ai-architect-mcp-codebase proves and shares.
+- `scripts/check_marketplace_pins.py` sent the token of GitHub to the MCP registry, with
+  the headers that it sends to GitHub. The token now goes to GitHub alone.
+- `docs/agent-guidance.md` said that a workflow runs `scripts/check_marketplace_pins.py`.
+  None does since #786; the page now says that it is run by hand.
 - Dependabot keeps Docker's Python 3.14 patch and digest updates but does not
   propose Python 3.15 or newer until the locked native wheels support it.
   The Dockerfiles and wheel compatibility checks are unchanged (PRs #1034,

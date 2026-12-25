@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Marketplace pin-staleness gate. CANONICAL COPY: cdeust/Cortex.
 
-Exit codes: 0 current (or degraded, with NOTICE), 1 stale pin(s), 2 error.
+Exit codes: 0 nothing stale (a NOTICE says what was not verified or still waits),
+1 a failure, 2 error.
 
 source: ADR-0714"""
 
@@ -29,6 +30,7 @@ from marketplace_pins_registry import (  # noqa: E402
 )
 from marketplace_pins_self import FROZEN_PINS, check_self_pin  # noqa: E402
 from marketplace_pins_semver import (  # noqa: E402
+    compare_versions,
     latest_local_tag,
     parse_semver,
     tags_between,
@@ -44,6 +46,7 @@ __all__ = [
     "check_registry_version",
     "check_server_json_schema",
     "check_self_pin",
+    "compare_versions",
     "latest_local_tag",
     "main",
     "parse_semver",
@@ -128,15 +131,15 @@ def _report(failures: list[str], notices: list[str]) -> int:
         print(line)
     if failures:
         print(
-            f"\n{len(failures)} stale pin(s). A release is not shipped until "
-            f"its pin moves — bump .claude-plugin/marketplace.json "
-            f"(and server.json / manifest.json)."
+            f"\n{len(failures)} failure(s). A release is shipped once each place that "
+            f"names its version has it: .claude-plugin/marketplace.json, server.json, "
+            f"manifest.json and the MCP registry."
         )
         return 1
-    print(
-        "All marketplace pins current."
-        + (" (network-degraded checks noticed above)" if notices else "")
-    )
+    if notices:
+        print("No stale pin found. Each NOTICE says what is not verified, or waits.")
+    else:
+        print("All marketplace pins current.")
     return 0
 
 

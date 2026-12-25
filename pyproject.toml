@@ -328,6 +328,9 @@ extend-exclude = [
     # `render-ci --native-review`"). It is written to ci-autonome's line length
     # and is corrected there; ruff 0.17.3 reported 4 E501 and a reformat on it.
     "scripts/tests/test_no_main_comparison.py",
+    # source: ADR-1147. The copy of a file of ai-architect-mcp-codebase, byte for
+    # byte; it has the line length of that repository and is corrected there.
+    "scripts/ci_decisions.py",
 ]
 
 [tool.ruff.lint]

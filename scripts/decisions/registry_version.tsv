@@ -1,0 +1,155 @@
+run	by_push	of_the_tag	under_way	answer
+run	0	0	0	passed_over
+run	0	0	1	passed_over
+run	0	1	0	passed_over
+run	0	1	1	passed_over
+run	1	0	0	passed_over
+run	1	0	1	passed_over
+run	1	1	0	passed_over
+run	1	1	1	counts
+served	answered	understood	listed	same_text	comparable	newer	older	answer
+served	0	0	0	0	0	0	0	notice_unanswered
+served	0	0	0	0	0	0	1	notice_unanswered
+served	0	0	0	0	0	1	0	notice_unanswered
+served	0	0	0	0	0	1	1	notice_unanswered
+served	0	0	0	0	1	0	0	notice_unanswered
+served	0	0	0	0	1	0	1	notice_unanswered
+served	0	0	0	0	1	1	0	notice_unanswered
+served	0	0	0	0	1	1	1	notice_unanswered
+served	0	0	0	1	0	0	0	notice_unanswered
+served	0	0	0	1	0	0	1	notice_unanswered
+served	0	0	0	1	0	1	0	notice_unanswered
+served	0	0	0	1	0	1	1	notice_unanswered
+served	0	0	0	1	1	0	0	notice_unanswered
+served	0	0	0	1	1	0	1	notice_unanswered
+served	0	0	0	1	1	1	0	notice_unanswered
+served	0	0	0	1	1	1	1	notice_unanswered
+served	0	0	1	0	0	0	0	notice_unanswered
+served	0	0	1	0	0	0	1	notice_unanswered
+served	0	0	1	0	0	1	0	notice_unanswered
+served	0	0	1	0	0	1	1	notice_unanswered
+served	0	0	1	0	1	0	0	notice_unanswered
+served	0	0	1	0	1	0	1	notice_unanswered
+served	0	0	1	0	1	1	0	notice_unanswered
+served	0	0	1	0	1	1	1	notice_unanswered
+served	0	0	1	1	0	0	0	notice_unanswered
+served	0	0	1	1	0	0	1	notice_unanswered
+served	0	0	1	1	0	1	0	notice_unanswered
+served	0	0	1	1	0	1	1	notice_unanswered
+served	0	0	1	1	1	0	0	notice_unanswered
+served	0	0	1	1	1	0	1	notice_unanswered
+served	0	0	1	1	1	1	0	notice_unanswered
+served	0	0	1	1	1	1	1	notice_unanswered
+served	0	1	0	0	0	0	0	notice_unanswered
+served	0	1	0	0	0	0	1	notice_unanswered
+served	0	1	0	0	0	1	0	notice_unanswered
+served	0	1	0	0	0	1	1	notice_unanswered
+served	0	1	0	0	1	0	0	notice_unanswered
+served	0	1	0	0	1	0	1	notice_unanswered
+served	0	1	0	0	1	1	0	notice_unanswered
+served	0	1	0	0	1	1	1	notice_unanswered
+served	0	1	0	1	0	0	0	notice_unanswered
+served	0	1	0	1	0	0	1	notice_unanswered
+served	0	1	0	1	0	1	0	notice_unanswered
+served	0	1	0	1	0	1	1	notice_unanswered
+served	0	1	0	1	1	0	0	notice_unanswered
+served	0	1	0	1	1	0	1	notice_unanswered
+served	0	1	0	1	1	1	0	notice_unanswered
+served	0	1	0	1	1	1	1	notice_unanswered
+served	0	1	1	0	0	0	0	notice_unanswered
+served	0	1	1	0	0	0	1	notice_unanswered
+served	0	1	1	0	0	1	0	notice_unanswered
+served	0	1	1	0	0	1	1	notice_unanswered
+served	0	1	1	0	1	0	0	notice_unanswered
+served	0	1	1	0	1	0	1	notice_unanswered
+served	0	1	1	0	1	1	0	notice_unanswered
+served	0	1	1	0	1	1	1	notice_unanswered
+served	0	1	1	1	0	0	0	notice_unanswered
+served	0	1	1	1	0	0	1	notice_unanswered
+served	0	1	1	1	0	1	0	notice_unanswered
+served	0	1	1	1	0	1	1	notice_unanswered
+served	0	1	1	1	1	0	0	notice_unanswered
+served	0	1	1	1	1	0	1	notice_unanswered
+served	0	1	1	1	1	1	0	notice_unanswered
+served	0	1	1	1	1	1	1	notice_unanswered
+served	1	0	0	0	0	0	0	fail_not_understood
+served	1	0	0	0	0	0	1	fail_not_understood
+served	1	0	0	0	0	1	0	fail_not_understood
+served	1	0	0	0	0	1	1	fail_not_understood
+served	1	0	0	0	1	0	0	fail_not_understood
+served	1	0	0	0	1	0	1	fail_not_understood
+served	1	0	0	0	1	1	0	fail_not_understood
+served	1	0	0	0	1	1	1	fail_not_understood
+served	1	0	0	1	0	0	0	fail_not_understood
+served	1	0	0	1	0	0	1	fail_not_understood
+served	1	0	0	1	0	1	0	fail_not_understood
+served	1	0	0	1	0	1	1	fail_not_understood
+served	1	0	0	1	1	0	0	fail_not_understood
+served	1	0	0	1	1	0	1	fail_not_understood
+served	1	0	0	1	1	1	0	fail_not_understood
+served	1	0	0	1	1	1	1	fail_not_understood
+served	1	0	1	0	0	0	0	fail_not_understood
+served	1	0	1	0	0	0	1	fail_not_understood
+served	1	0	1	0	0	1	0	fail_not_understood
+served	1	0	1	0	0	1	1	fail_not_understood
+served	1	0	1	0	1	0	0	fail_not_understood
+served	1	0	1	0	1	0	1	fail_not_understood
+served	1	0	1	0	1	1	0	fail_not_understood
+served	1	0	1	0	1	1	1	fail_not_understood
+served	1	0	1	1	0	0	0	fail_not_understood
+served	1	0	1	1	0	0	1	fail_not_understood
+served	1	0	1	1	0	1	0	fail_not_understood
+served	1	0	1	1	0	1	1	fail_not_understood
+served	1	0	1	1	1	0	0	fail_not_understood
+served	1	0	1	1	1	0	1	fail_not_understood
+served	1	0	1	1	1	1	0	fail_not_understood
+served	1	0	1	1	1	1	1	fail_not_understood
+served	1	1	0	0	0	0	0	behind
+served	1	1	0	0	0	0	1	behind
+served	1	1	0	0	0	1	0	behind
+served	1	1	0	0	0	1	1	behind
+served	1	1	0	0	1	0	0	behind
+served	1	1	0	0	1	0	1	behind
+served	1	1	0	0	1	1	0	behind
+served	1	1	0	0	1	1	1	behind
+served	1	1	0	1	0	0	0	behind
+served	1	1	0	1	0	0	1	behind
+served	1	1	0	1	0	1	0	behind
+served	1	1	0	1	0	1	1	behind
+served	1	1	0	1	1	0	0	behind
+served	1	1	0	1	1	0	1	behind
+served	1	1	0	1	1	1	0	behind
+served	1	1	0	1	1	1	1	behind
+served	1	1	1	0	0	0	0	fail_not_comparable
+served	1	1	1	0	0	0	1	fail_not_comparable
+served	1	1	1	0	0	1	0	fail_not_comparable
+served	1	1	1	0	0	1	1	fail_not_comparable
+served	1	1	1	0	1	0	0	fail_same_rank
+served	1	1	1	0	1	0	1	behind
+served	1	1	1	0	1	1	0	fail_newer
+served	1	1	1	0	1	1	1	fail_newer
+served	1	1	1	1	0	0	0	pass
+served	1	1	1	1	0	0	1	pass
+served	1	1	1	1	0	1	0	pass
+served	1	1	1	1	0	1	1	pass
+served	1	1	1	1	1	0	0	pass
+served	1	1	1	1	1	0	1	pass
+served	1	1	1	1	1	1	0	pass
+served	1	1	1	1	1	1	1	pass
+release	tag_read	tagged	runs_read	some_run_going	answer
+release	0	0	0	0	fail_tag_unread
+release	0	0	0	1	fail_tag_unread
+release	0	0	1	0	fail_tag_unread
+release	0	0	1	1	fail_tag_unread
+release	0	1	0	0	fail_tag_unread
+release	0	1	0	1	fail_tag_unread
+release	0	1	1	0	fail_tag_unread
+release	0	1	1	1	fail_tag_unread
+release	1	0	0	0	notice_not_tagged
+release	1	0	0	1	notice_not_tagged
+release	1	0	1	0	notice_not_tagged
+release	1	0	1	1	notice_not_tagged
+release	1	1	0	0	fail_runs_unread
+release	1	1	0	1	fail_runs_unread
+release	1	1	1	0	fail_not_served
+release	1	1	1	1	notice_waits

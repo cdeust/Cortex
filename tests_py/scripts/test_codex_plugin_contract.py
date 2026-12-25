@@ -183,7 +183,7 @@ def test_claude_marketplace_publishes_pinned_canonical_viz_identity() -> None:
     # guard: it adds no detection the manifest's own diff does not already
     # give, and adds a second place to get wrong. Whether the tag actually
     # exists upstream is a network question, answered by
-    # scripts/check_marketplace_pins.py on every manifest PR and weekly cron.
+    # scripts/check_marketplace_pins.py, which is run at the end of a release.
     source = canonical["source"]
     assert source["source"] == "github"
     assert source["repo"] == "cdeust/cortex-viz"

@@ -1,104 +1,20 @@
-"""Tests for scripts/marketplace_pins_registry.py — the public MCP registry
-cross-check (REGISTRY_VERSION_STALE).
+"""Tests of what surrounds the rule of scripts/marketplace_pins_registry.py:
+server.json, the order of two versions, and the last line of the gate. The rule has
+its own file.
 
-source: ADR-1030"""
+source: ADR-1030 (server.json), ADR-1147 (the rest)"""
 
 from __future__ import annotations
 
+import contextlib
+import io
+import itertools
 import json
 import unittest
-import urllib.error
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from tests_py.scripts._marketplace_pins_test_loader import gate
-
-
-class TestRegistryVersion(unittest.TestCase):
-    def test_current_passes(self):
-        entries = [("io.github.cdeust/hypermnesia-mcp", "4.17.2", True)]
-        self.assertEqual(
-            gate.check_registry_version(
-                "io.github.cdeust/hypermnesia-mcp",
-                "4.17.2",
-                list_versions=lambda s: entries,
-                pending={},
-            ),
-            (None, None),
-        )
-
-    def test_incident_replay_registry_behind_repo_is_flagged(self):
-        """The exact incident: registry serves 4.17.1, repo (tag/server.json/
-        PyPI) is already 4.17.2 — measured 2026-08-10, no CI gate caught it
-        because nothing read this surface before this check existed.
-        """
-        entries = [("io.github.cdeust/hypermnesia-mcp", "4.17.1", True)]
-        failure, notice = gate.check_registry_version(
-            "io.github.cdeust/hypermnesia-mcp",
-            "4.17.2",
-            list_versions=lambda s: entries,
-            pending={},
-        )
-        self.assertIn("REGISTRY_VERSION_STALE", failure)
-        self.assertIn("4.17.1", failure)
-        self.assertIn("4.17.2", failure)
-        self.assertIsNone(notice)
-
-    def test_registry_ahead_of_repo_is_also_flagged(self):
-        """Equality, not "behind": a registry entry ahead of the repo is a
-        republish of a version this repo never tagged — just as false.
-        """
-        entries = [("io.github.cdeust/hypermnesia-mcp", "5.0.0", True)]
-        failure, _ = gate.check_registry_version(
-            "io.github.cdeust/hypermnesia-mcp",
-            "4.17.2",
-            list_versions=lambda s: entries,
-            pending={},
-        )
-        self.assertIn("REGISTRY_VERSION_STALE", failure)
-
-    def test_pending_degrades_to_named_notice(self):
-        entries = [("io.github.cdeust/hypermnesia-mcp", "4.17.1", True)]
-        failure, notice = gate.check_registry_version(
-            "io.github.cdeust/hypermnesia-mcp",
-            "4.17.2",
-            list_versions=lambda s: entries,
-            pending={"io.github.cdeust/hypermnesia-mcp": "release.yml (tracked)"},
-        )
-        self.assertIsNone(failure)
-        self.assertIn("PENDING", notice)
-        self.assertIn("release.yml", notice)
-
-    def test_no_is_latest_entry_is_notice_not_crash(self):
-        entries = [("io.github.cdeust/hypermnesia-mcp", "4.17.1", False)]
-        failure, notice = gate.check_registry_version(
-            "io.github.cdeust/hypermnesia-mcp",
-            "4.17.2",
-            list_versions=lambda s: entries,
-            pending={},
-        )
-        self.assertIsNone(failure)
-        self.assertIn("no 'latest' entry", notice)
-
-    def test_not_found_is_notice_not_crash(self):
-        failure, notice = gate.check_registry_version(
-            "io.github.cdeust/nonexistent",
-            "1.0.0",
-            list_versions=lambda s: None,
-            pending={},
-        )
-        self.assertIsNone(failure)
-        self.assertIn("not found", notice)
-
-    def test_network_failure_degrades_to_notice(self):
-        def down(_search):
-            raise urllib.error.URLError("offline")
-
-        failure, notice = gate.check_registry_version(
-            "io.github.cdeust/hypermnesia-mcp", "4.17.2", list_versions=down
-        )
-        self.assertIsNone(failure)
-        self.assertIn("network degraded", notice)
 
 
 class TestRegistrySurface(unittest.TestCase):
@@ -106,13 +22,84 @@ class TestRegistrySurface(unittest.TestCase):
         with TemporaryDirectory() as d:
             self.assertEqual(gate.check_registry_surface(Path(d), "1.0.0"), ([], []))
 
-    def test_missing_name_field_skips_version_check_not_schema_check(self):
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "server.json").write_text(
-                json.dumps({"version": "1.0.0", "description": "A valid description."})
-            )
-            self.assertEqual(gate.check_registry_surface(root, "1.0.0"), ([], []))
+    def test_a_server_without_a_name_fails_beside_its_schema(self):
+        """Nothing can be asked of the registry for it, now or in a later run."""
+        for description, others in (("A valid description.", 0), ("", 1)):
+            with self.subTest(description), TemporaryDirectory() as d:
+                root = Path(d)
+                (root / "server.json").write_text(
+                    json.dumps({"version": "1.0.0", "description": description})
+                )
+                failures, notices = gate.check_registry_surface(root, "1.0.0")
+                self.assertEqual((len(failures), notices), (others + 1, []))
+                self.assertIn("REGISTRY_NAME_MISSING", failures[-1])
+
+
+class TestOrderOfVersions(unittest.TestCase):
+    # source: https://semver.org/spec/v2.0.0.html, the examples of items 11.2 and 11.4
+    ORDER = (
+        "1.0.0-alpha",
+        "1.0.0-alpha.1",
+        "1.0.0-alpha.beta",
+        "1.0.0-beta",
+        "1.0.0-beta.2",
+        "1.0.0-beta.11",
+        "1.0.0-rc.1",
+        "1.0.0",
+        "2.0.0",
+        "2.1.0",
+        "2.1.1",
+        "2.1.10",
+    )
+
+    def test_the_examples_of_the_specification(self):
+        for (i, one), (j, other) in itertools.product(enumerate(self.ORDER), repeat=2):
+            with self.subTest(one=one, other=other):
+                self.assertEqual(gate.compare_versions(one, other), (i > j) - (i < j))
+
+    def test_a_build_has_no_part_in_the_order(self):
+        for one, other in (("1.0.0+a", "1.0.0"), ("1.0.0-rc.1+a.b", "1.0.0-rc.1+0")):
+            with self.subTest(one):
+                self.assertEqual(gate.compare_versions(one, other), 0)
+
+    def test_what_is_no_semantic_version_has_no_order(self):
+        for text in (
+            "",
+            "v1.0.0",
+            "1.0",
+            "1.0.0.0",
+            "01.0.0",
+            "1.0.0-01",
+            "1.0.0-",
+            "1.0.0+",
+            "1.0.0 ",
+            "1.0.0\n",
+            "1١.0.0",
+        ):
+            with self.subTest(text):
+                self.assertIsNone(gate.compare_versions(text, "1.0.0"))
+                self.assertIsNone(gate.compare_versions("1.0.0", text))
+
+
+class TestTheLastLine(unittest.TestCase):
+    def said(self, failures: list[str], notices: list[str]) -> tuple[int, str]:
+        with contextlib.redirect_stdout(io.StringIO()) as text:
+            code = gate._report(failures, notices)
+        return code, text.getvalue()
+
+    def test_it_says_current_only_when_everything_was_verified(self):
+        self.assertEqual(self.said([], []), (0, "All marketplace pins current.\n"))
+        code, text = self.said([], ["NOTICE: one"])
+        self.assertEqual(code, 0)
+        self.assertNotIn("current", text)
+        self.assertTrue(text.startswith("NOTICE: one\nNo stale pin found."), text)
+
+    def test_a_failure_is_counted_and_its_notices_are_still_said(self):
+        code, text = self.said(["ONE", "TWO"], ["NOTICE: three"])
+        self.assertEqual(code, 1)
+        self.assertTrue(
+            text.startswith("NOTICE: three\nONE\nTWO\n\n2 failure(s)."), text
+        )
 
 
 class TestServerJsonSchema(unittest.TestCase):
