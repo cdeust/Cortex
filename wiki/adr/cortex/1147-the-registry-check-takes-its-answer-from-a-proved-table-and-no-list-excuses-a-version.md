@@ -10,7 +10,7 @@ title: The registry check takes its answer from a proved table, and no list excu
 
 ## Status
 
-accepted. Amends ADR-0756: its record of `PENDING_REGISTRY` no longer describes the code, and neither does the sentence that an absent `server.json`, or one without a name, skips the check. The other checks of `server.json` in ADR-0756 stand.
+accepted. Amends ADR-0756: its record of `PENDING_REGISTRY` no longer describes the code, and neither does the sentence that an absent `server.json`, or one without a name, skips the check. The other checks of `server.json` in ADR-0756 stand. Amends ADR-0755 too: an absent `manifest.json`, or one without a version, is a failure now.
 
 ## Context
 
@@ -51,6 +51,10 @@ Three more faults were in the same file.
 6. The token goes to `api.github.com` alone. The registry is asked for the latest version of the full name of the server.
 
 7. The gate fails when it has nothing to compare: no `server.json`, no name in it, or no version for this repository in `.claude-plugin/marketplace.json`. ADR-0756 let the first two pass, for a repository that does not publish to the registry. The two repositories that have the gate do. Without this, the gate said "All marketplace pins current." and had asked nothing.
+
+8. The gate fails too when `server.json` or `manifest.json` is not there, holds no JSON object, or has no version. ADR-0755 let that pass because this repository had no `manifest.json` and ai-architect-mcp-codebase had both files. Both repositories have both files on 25 December 2026, and each ships them: the registry reads one, and the `.mcpb` bundle holds the other. A repository that takes the gate and has no such file leaves its line out of `ROOT_VERSION_MANIFESTS`, and says why there.
+
+9. A fault of a file has a name, never a Python traceback. The `repository` of `server.json` may be absent, but the schema of the registry wants an object with a `url` and a `source`, so plain text there is `SERVER_JSON_REPOSITORY_INVALID`. A pin that is no text is `PIN_NOT_TEXT`. The numbers of a version are read as `Decimal`, because `int` stops at a text of more than 4300 digits, so each version is compared.
 
 ## Consequences
 

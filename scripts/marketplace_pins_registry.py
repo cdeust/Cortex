@@ -13,7 +13,6 @@ source: ADR-0756 (server.json), ADR-1147 (the rule)"""
 
 from __future__ import annotations
 
-import json
 import re
 import sys
 import urllib.parse
@@ -33,6 +32,7 @@ from marketplace_pins_github import (  # noqa: E402
     tag_exists,
 )
 from marketplace_pins_http import NoAnswerError, OtherAnswerError, read_json  # noqa: E402
+from marketplace_pins_manifests import read_manifest  # noqa: E402
 from marketplace_pins_semver import compare_versions  # noqa: E402
 
 REGISTRY_API = "https://registry.modelcontextprotocol.io/v0/servers"
@@ -205,6 +205,25 @@ SERVER_JSON_DESCRIPTION_MIN_LENGTH = 1
 SERVER_JSON_DESCRIPTION_MAX_LENGTH = 100
 
 
+def _repository_fault(manifest: dict) -> list[str]:
+    """What the registry would refuse in `repository`, which may be absent.
+
+    source: https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json,
+    `Repository`"""
+    if "repository" not in manifest:
+        return []
+    repository = manifest["repository"]
+    if isinstance(repository, dict) and all(
+        isinstance(repository.get(key), str) for key in ("url", "source")
+    ):
+        return []
+    return [
+        f"SERVER_JSON_REPOSITORY_INVALID: server.json gives {repository!r} as its "
+        f"repository; the MCP registry schema requires an object with a `url` and a "
+        f"`source`"
+    ]
+
+
 def check_server_json_schema(root: Path) -> list[str]:
     """Offline, schema-derived validity checks on server.json's own fields
         — distinct from check_registry_version's cross-repo VERSION check.
@@ -212,44 +231,46 @@ def check_server_json_schema(root: Path) -> list[str]:
         violation), which a version-only comparison cannot see: a server.json
         can have the exactly-correct version and still be unpublishable.
 
-    source: ADR-0756"""
-    server_json = root / "server.json"
-    if not server_json.is_file():
+    source: ADR-0756 (the description), ADR-1147 (the repository)"""
+    manifest, unread = read_manifest(root / "server.json")
+    if unread:
         return []
-    description = json.loads(server_json.read_text()).get("description", "")
-    length = len(description)
+    failures = _repository_fault(manifest)
+    description = manifest.get("description")
+    length = len(description) if isinstance(description, str) else 0
     if length > SERVER_JSON_DESCRIPTION_MAX_LENGTH:
-        return [
+        failures.append(
             f"SERVER_JSON_DESCRIPTION_TOO_LONG: server.json description is "
             f"{length} chars; the MCP registry schema caps it at "
             f"{SERVER_JSON_DESCRIPTION_MAX_LENGTH} — a tag cut from this "
             f"tree cannot be published (422) and there is no way to publish "
             f"an already-tagged violation after the fact, only a new tag"
-        ]
+        )
     if length < SERVER_JSON_DESCRIPTION_MIN_LENGTH:
-        return [
+        failures.append(
             f"SERVER_JSON_DESCRIPTION_TOO_SHORT: server.json description is "
-            f"empty; the MCP registry schema requires at least "
+            f"empty or no text; the MCP registry schema requires at least "
             f"{SERVER_JSON_DESCRIPTION_MIN_LENGTH} char"
-        ]
-    return []
+        )
+    return failures
 
 
 def check_registry_surface(root: Path, primary_pin: str):
     """Cross-check server.json's own registry `name` against what the
         public MCP registry actually serves, AND server.json's own schema
-        validity (description length).
+        validity (description length, form of the repository).
 
     source: ADR-0756 (what is compared), ADR-1147 (no file, and no name)"""
     failures = check_server_json_schema(root)
-    server_json = root / "server.json"
-    manifest = json.loads(server_json.read_text()) if server_json.is_file() else {}
-    if not (name := manifest.get("name")):
+    manifest, _ = read_manifest(root / "server.json")
+    name = manifest.get("name")
+    if not (name and isinstance(name, str)):
         # Nothing could be compared, in this run or in any later one.
         unnamed = (
             "REGISTRY_NAME_MISSING: no server.json with a name to ask the registry for"
         )
         return [*failures, unnamed], []
-    repository = (manifest.get("repository") or {}).get("url")
-    failure, notice = check_registry_version(name, primary_pin, repository)
+    repository = manifest.get("repository")
+    url = repository.get("url") if isinstance(repository, dict) else None
+    failure, notice = check_registry_version(name, primary_pin, url)
     return failures + [failure] * bool(failure), [notice] * bool(notice)

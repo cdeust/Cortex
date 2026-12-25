@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 # Bare sibling import (not a package-relative one): this file is loaded
@@ -31,6 +32,12 @@ SEMANTIC_VERSION = re.compile(
 )
 
 
+# `int` stops at a text of more than 4300 digits, and a version may have such a number.
+# A Decimal reads each one, exactly, and is equal to the same whole number.
+# source: https://docs.python.org/3/library/stdtypes.html#int-max-str-digits
+whole_number = Decimal
+
+
 def _precedence(version: str) -> tuple | None:
     """What orders this version; None when it is no semantic version.
 
@@ -42,9 +49,11 @@ def _precedence(version: str) -> tuple | None:
     *numbers, before = found.groups()
     identifiers = before.split(".") if before else []
     return (
-        tuple(int(number) for number in numbers),
+        tuple(whole_number(number) for number in numbers),
         not identifiers,
-        tuple((0, int(i), "") if i.isdigit() else (1, 0, i) for i in identifiers),
+        tuple(
+            (0, whole_number(i), "") if i.isdigit() else (1, 0, i) for i in identifiers
+        ),
     )
 
 
@@ -57,15 +66,15 @@ def compare_versions(one: str, other: str) -> int | None:
     return (ranks[0] > ranks[1]) - (ranks[0] < ranks[1])
 
 
-def parse_semver(tag: str) -> tuple[int, ...] | None:
+def parse_semver(tag: str) -> tuple[Decimal, ...] | None:
     """'v2.34.0' / '2.34.0' -> (2, 34, 0); None when not semver."""
     m = re.fullmatch(r"v?(\d+)\.(\d+)\.(\d+)", tag.strip())
-    return tuple(int(g) for g in m.groups()) if m else None
+    return tuple(whole_number(g) for g in m.groups()) if m else None
 
 
 def local_semver_tags(
     root: Path, run=subprocess.run
-) -> list[tuple[tuple[int, ...], str]]:
+) -> list[tuple[tuple[Decimal, ...], str]]:
     """Every (parsed_version, raw_tag) pair in this repo; [] on no tags/not a repo."""
     proc = run(
         ["git", "-C", str(root), "tag", "--list"],

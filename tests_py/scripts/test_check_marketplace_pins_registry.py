@@ -16,7 +16,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from tests_py.scripts._marketplace_pins_services import NAME, Services, served
+from tests_py.scripts._marketplace_pins_services import NAME, Services, check, served
 from tests_py.scripts._marketplace_pins_test_loader import gate
 
 import ci_decisions  # noqa: E402  # isort: skip  (the gate puts scripts/ on the path)
@@ -42,6 +42,41 @@ class TestRegistrySurface(unittest.TestCase):
                 self.assertEqual((len(failures), notices), (others + 1, []))
                 self.assertIn("REGISTRY_NAME_MISSING", failures[-1])
 
+    def test_a_server_json_that_nobody_can_read_has_no_name(self):
+        for held in ("", "[]", '"text"'):
+            with self.subTest(held), TemporaryDirectory() as d:
+                (Path(d) / "server.json").write_text(held)
+                failures, notices = gate.check_registry_surface(Path(d), "1.0.0")
+                self.assertEqual((len(failures), notices), (1, []))
+                self.assertIn("REGISTRY_NAME_MISSING", failures[0])
+
+    def test_a_repository_in_another_form_is_named(self):
+        """The registry refuses such a server.json, whatever version it serves now."""
+        url = "https://github.com/o/r"
+        for repository in (url, [url], 1, {}, {"url": url}, {"url": 1, "source": "x"}):
+            with self.subTest(repository):
+                current = Services(registry=served("1.0.0"))
+                failures, notices = check(current, "1.0.0", repository=repository)
+                self.assertEqual((len(failures), notices), (1, []))
+                self.assertIn("SERVER_JSON_REPOSITORY_INVALID", failures[0])
+
+    def test_nothing_excuses_a_registry_that_is_behind_a_repository_without_an_address(
+        self,
+    ):
+        for repository in ("https://github.com/o/r", {}, None):
+            with self.subTest(repository):
+                behind = Services(registry=served("0.9.0"))
+                failures, notices = check(behind, "1.0.0", repository=repository)
+                self.assertEqual((len(failures), notices), (2, []))
+                self.assertIn("REGISTRY_TAG_UNREAD", failures[1])
+                self.assertIn("names no repository of GitHub", failures[1])
+
+    def test_a_description_that_is_no_text_is_an_empty_one(self):
+        current = Services(registry=served("1.0.0"))
+        failures, _ = check(current, "1.0.0", description=None)
+        self.assertEqual(len(failures), 1)
+        self.assertIn("SERVER_JSON_DESCRIPTION_TOO_SHORT", failures[0])
+
 
 class TestOrderOfVersions(unittest.TestCase):
     # source: https://semver.org/spec/v2.0.0.html, the examples of items 11.2 and 11.4
@@ -64,6 +99,18 @@ class TestOrderOfVersions(unittest.TestCase):
         for (i, one), (j, other) in itertools.product(enumerate(self.ORDER), repeat=2):
             with self.subTest(one=one, other=other):
                 self.assertEqual(gate.compare_versions(one, other), (i > j) - (i < j))
+
+    def test_a_number_can_have_any_length(self):
+        """Python reads no number of more than 4300 digits, and stops."""
+        # source: https://docs.python.org/3/library/stdtypes.html#int-max-str-digits
+        long = "1" + "0" * 4300
+        for one, other in (("1.{}.0", "1.9.0"), ("1.0.0-{}", "1.0.0-9")):
+            with self.subTest(one):
+                self.assertEqual(gate.compare_versions(one.format(long), other), 1)
+                self.assertEqual(gate.compare_versions(other, one.format(long)), -1)
+        self.assertGreater(
+            gate.parse_semver(f"v{long}.0.0"), gate.parse_semver("9.0.0")
+        )
 
     def test_a_build_has_no_part_in_the_order(self):
         for one, other in (("1.0.0+a", "1.0.0"), ("1.0.0-rc.1+a.b", "1.0.0-rc.1+0")):
@@ -136,6 +183,7 @@ class TestTheWholeProgram(unittest.TestCase):
             marketplace = Path(d) / ".claude-plugin/marketplace.json"
             marketplace.parent.mkdir()
             marketplace.write_text(json.dumps({"plugins": [entry]}))
+            (Path(d) / "manifest.json").write_text(json.dumps({"version": "1.2.0"}))
             if server:
                 (Path(d) / "server.json").write_text(json.dumps(server))
             with (
@@ -159,7 +207,7 @@ class TestTheWholeProgram(unittest.TestCase):
             with self.subTest(said):
                 code, lines = self.run_it(entry, there, Services())
                 self.assertEqual(code, 1)
-                self.assertTrue(lines[0].startswith(said), lines)
+                self.assertTrue(any(line.startswith(said) for line in lines), lines)
                 self.assertNotIn(current[1][0], lines)
 
 

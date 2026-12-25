@@ -224,12 +224,11 @@ class TestWhatCannotBeRead(RegistryRule):
                 self.assertEqual(services.asked(), ["registry", "tag"])
 
     def test_a_repository_that_is_not_of_github_has_no_tag_to_read(self):
-        for repository in ({}, None, {"url": "https://example.invalid/a/b"}):
-            with self.subTest(repository):
-                services = Services(registry=served("4.17.1"))
-                failures, notices = check(services, VERSION, repository=repository)
-                self.assertEqual((len(failures), notices), (1, []))
-                self.assertIn("REGISTRY_TAG_UNREAD: ", failures[0])
+        elsewhere = {"url": "https://example.invalid/a/b", "source": "other"}
+        services = Services(registry=served("4.17.1"))
+        failures, notices = check(services, VERSION, repository=elsewhere)
+        self.assertEqual((len(failures), notices), (1, []))
+        self.assertIn("REGISTRY_TAG_UNREAD: ", failures[0])
 
     def test_runs_that_cannot_be_read_excuse_nothing(self):
         cut = {**runs(ENDED), "total_count": 101}

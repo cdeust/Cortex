@@ -61,6 +61,15 @@ class TestPluginSourceDispatch(unittest.TestCase):
         self.assertTrue(failures)
         self.assertIn("UNRECOGNIZED_SOURCE", failures[0])
 
+    def test_a_version_that_is_no_text_is_named(self):
+        for pin in (1.0, 2, ["1.0.0"]):
+            with self.subTest(pin):
+                failures, notices, primary = gate._check_plugin_pin(
+                    "p", pin, "./", Path(".")
+                )
+                self.assertEqual((len(failures), notices, primary), (1, [], None))
+                self.assertIn("PIN_NOT_TEXT", failures[0])
+
     def test_none_source_fails_loudly(self):
         failures, _, _ = self._dispatch(None)
         self.assertTrue(failures)

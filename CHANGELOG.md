@@ -309,8 +309,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   `scripts/decisions/registry_version.tsv`, which ai-architect-mcp-codebase proves and
   shares.
 - `scripts/check_marketplace_pins.py` fails when it has nothing to compare: no
-  `server.json`, no name in it, or no version for this repository in the marketplace
-  manifest. It said "All marketplace pins current." and had not asked the registry.
+  `server.json` or `manifest.json`, no version in one of them, no name in
+  `server.json`, or no version for this repository in the marketplace manifest. It said
+  "All marketplace pins current." and had not compared them. It accepted a repository
+  without `manifest.json` because this one had none; it has one now.
+- `scripts/check_marketplace_pins.py` names the fault of a `server.json` whose
+  `repository` is plain text, whose description is no text or that is no JSON object,
+  and of a pin that is no text, and it compares a version with a number of more than
+  4300 digits. Each of these stopped it with a Python traceback.
 - `scripts/check_marketplace_pins.py` sent the token of GitHub to the MCP registry, with
   the headers that it sends to GitHub. The token now goes to GitHub alone.
 - `docs/agent-guidance.md` said that a workflow runs `scripts/check_marketplace_pins.py`.

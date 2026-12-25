@@ -92,6 +92,9 @@ def _check_plugin_pin(name: str, pin: str, source, root: Path):
     """
     failures: list[str] = []
     notices: list[str] = []
+    if not isinstance(pin, str):
+        failures.append(f"PIN_NOT_TEXT: {name}: the version {pin!r} is no text")
+        return failures, notices, None
     if isinstance(source, str):
         failures.extend(check_self_pin(name, source, pin, root))
         primary = pin if source.strip("/") in ("", ".") else None

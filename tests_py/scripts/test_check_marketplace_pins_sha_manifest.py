@@ -82,12 +82,21 @@ class TestPinShaReachability(unittest.TestCase):
 
 
 class TestRootManifestSplit(unittest.TestCase):
-    def test_three_way_split_third_leg_flagged(self):
+    """Each repository that has this gate ships a server.json and a manifest.json."""
+
+    def _issues(self, pin: str, **versions: str | None):
+        """What the gate says of a root with these files; None is a file without a
+        version."""
         with TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "server.json").write_text(json.dumps({"version": "0.8.2"}))
-            issues = gate.check_root_manifests(root, "0.8.0")
-            self.assertTrue(any("SERVER_JSON_SPLIT" in i for i in issues))
+            for name, version in versions.items():
+                held = {"name": "x"} | ({"version": version} if version else {})
+                (Path(d) / f"{name}.json").write_text(json.dumps(held))
+            return gate.check_root_manifests(Path(d), pin)
+
+    def test_three_way_split_third_leg_flagged(self):
+        issues = self._issues("0.8.0", server="0.8.2", manifest="0.8.0")
+        self.assertEqual(len(issues), 1, issues)
+        self.assertIn("SERVER_JSON_SPLIT", issues[0])
 
     def test_ap_172_incident_replay_manifest_json_two_releases_stale(self):
         """The exact tree that exited 0 before this check existed.
@@ -96,37 +105,40 @@ class TestRootManifestSplit(unittest.TestCase):
         every marketplace pin read 0.8.2. The gate passed, and the wrong
         version shipped inside every .mcpb bundle for two releases.
         """
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "server.json").write_text(json.dumps({"version": "0.8.2"}))
-            (root / "manifest.json").write_text(json.dumps({"version": "0.8.0"}))
-            issues = gate.check_root_manifests(root, "0.8.2")
-            self.assertEqual(len(issues), 1, issues)
-            self.assertIn("MANIFEST_JSON_SPLIT", issues[0])
-            self.assertIn("0.8.0", issues[0])
+        issues = self._issues("0.8.2", server="0.8.2", manifest="0.8.0")
+        self.assertEqual(len(issues), 1, issues)
+        self.assertIn("MANIFEST_JSON_SPLIT", issues[0])
+        self.assertIn("0.8.0", issues[0])
 
     def test_both_stale_are_reported_separately(self):
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "server.json").write_text(json.dumps({"version": "0.8.1"}))
-            (root / "manifest.json").write_text(json.dumps({"version": "0.8.0"}))
-            issues = gate.check_root_manifests(root, "0.8.2")
-            self.assertEqual(len(issues), 2, issues)
+        issues = self._issues("0.8.2", server="0.8.1", manifest="0.8.0")
+        self.assertEqual(len(issues), 2, issues)
 
-    def test_aligned_passes_and_absent_passes(self):
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            # Absent: the canonical repo has neither file — not a failure.
-            self.assertEqual(gate.check_root_manifests(root, "0.8.2"), [])
-            (root / "server.json").write_text(json.dumps({"version": "0.8.2"}))
-            (root / "manifest.json").write_text(json.dumps({"version": "0.8.2"}))
-            self.assertEqual(gate.check_root_manifests(root, "0.8.2"), [])
+    def test_aligned_passes(self):
+        self.assertEqual(self._issues("0.8.2", server="0.8.2", manifest="0.8.2"), [])
 
-    def test_missing_version_key_is_not_a_failure(self):
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "manifest.json").write_text(json.dumps({"name": "x"}))
-            self.assertEqual(gate.check_root_manifests(root, "0.8.2"), [])
+    def test_a_file_that_is_not_there_is_named(self):
+        """A release without its manifest.json has no bundle, and nothing said so."""
+        for there, absent in (("server", "manifest"), ("manifest", "server")):
+            with self.subTest(absent=absent):
+                issues = self._issues("0.8.2", **{there: "0.8.2"})
+                self.assertEqual(len(issues), 1, issues)
+                word = f"{absent.upper()}_JSON_UNREAD: {absent}.json"
+                self.assertTrue(issues[0].startswith(word), issues[0])
+
+    def test_a_file_that_nobody_can_read_is_named(self):
+        for held in (b"", b"{", b"[]", b'"0.8.2"', b"\xff"):
+            with self.subTest(held), TemporaryDirectory() as d:
+                (Path(d) / "server.json").write_text('{"version": "0.8.2"}')
+                (Path(d) / "manifest.json").write_bytes(held)
+                issues = gate.check_root_manifests(Path(d), "0.8.2")
+                self.assertEqual(len(issues), 1, issues)
+                self.assertIn("MANIFEST_JSON_UNREAD", issues[0])
+
+    def test_a_file_without_its_version_is_named(self):
+        issues = self._issues("0.8.2", server="0.8.2", manifest=None)
+        self.assertEqual(len(issues), 1, issues)
+        self.assertIn("MANIFEST_JSON_SPLIT: manifest.json has no version", issues[0])
 
 
 if __name__ == "__main__":
