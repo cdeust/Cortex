@@ -52,7 +52,7 @@ More faults were in the same gate.
    | a `ref` beside a commit | that it is at that commit, or is a branch that has it |
    | a `ref` without a commit | that it is at the tag of the version |
 
-   Claude Code installs the commit when the marketplace gives one, and else the `ref`, so such a plugin installs the version that it announces. One that gives a version alone says nowhere which commit it means, and only its version is judged. This marketplace pins `hypermnesia-mcp-viz` and `zetetic-team-subagents` with a version, a `ref` and a commit.
+   Claude Code installs the commit when the marketplace gives one, and else the `ref`, so such a plugin installs the version that it announces. One that gives a version alone says nowhere which commit it means, and only its version is judged. One that gives a `ref` alone, or nothing, announces no version, so there is nothing to compare and GitHub is not asked. This marketplace pins `hypermnesia-mcp-viz` and `zetetic-team-subagents` with a version, a `ref` and a commit.
 
 4. A silence is not a refusal. A 429, a 5xx, a connection that is cut, and a 403 of GitHub whose words, `retry-after` or `x-ratelimit-remaining: 0` tell of a limit are silences. Any other 403, a 401 and an answer in another form are refusals. Both fail, and a silence ends with the words `REGISTRY_UNANSWERED` or `PIN_UNANSWERED`: the same command can pass later. `scripts/ci_no_answer.py` tells them apart. The gate does not wait for the end of a limit.
 
