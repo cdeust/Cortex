@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import json
 import unittest
-import urllib.error
 from tempfile import TemporaryDirectory
 
 from tests_py.scripts._marketplace_pins_legacy_replay import (
@@ -131,18 +130,15 @@ class TestGithubPin(unittest.TestCase):
             "v2.33.0",
             "v2.34.0",
         ]
-        failure, notice = gate.check_github_pin(
-            "p", "o/r", "2.28.0", list_tags=lambda r: tags
-        )
+        failure = gate.check_github_pin("p", "o/r", "2.28.0", list_tags=lambda r: tags)
         self.assertIn("PIN_BEHIND_RELEASE", failure)
+        self.assertIn("latest is v2.34.0", failure)
         self.assertIn("6 release(s)", failure)  # v2.29.0..v2.34.0
-        self.assertIsNone(notice)
 
     def test_current_pin_passes(self):
         tags = ["v2.29.0", "v2.34.0"]
-        self.assertEqual(
-            gate.check_github_pin("p", "o/r", "2.34.0", list_tags=lambda r: tags),
-            (None, None),
+        self.assertIsNone(
+            gate.check_github_pin("p", "o/r", "2.34.0", list_tags=lambda r: tags)
         )
 
     def test_incident_replay_pin_ahead_of_every_release_is_unpublished(self):
@@ -170,62 +166,32 @@ class TestGithubPin(unittest.TestCase):
 
         # AFTER: the same inputs (repo's tags list rather than a single
         # "latest" fetch — the new signature) through the current check.
-        failure, notice = gate.check_github_pin(
+        failure = gate.check_github_pin(
             "hypermnesia-mcp-viz",
             "cdeust/cortex-viz",
             "3.0.0",
             list_tags=lambda r: tags,
-            pending={},  # no pending exemption active for this assertion
         )
         self.assertIsNotNone(failure, "must not silently pass — this is the incident")
         self.assertIn("PIN_VERSION_UNPUBLISHED", failure)
         self.assertIn("no matching", failure)
         self.assertIn("v2.8.0", failure)  # names the real latest, for the reader
-        self.assertIsNone(notice)
-
-    def test_pending_pin_degrades_unpublished_to_named_notice(self):
-        """A pin correctly flagged unpublished, but the release is genuinely
-        in flight (tracked by an open upstream PR) — not silence: a NOTICE
-        that names the tracking reference, still printed every run.
-        """
-        tags = ["v2.8.0"]
-        failure, notice = gate.check_github_pin(
-            "hypermnesia-mcp-viz",
-            "cdeust/cortex-viz",
-            "3.1.0",
-            list_tags=lambda r: tags,
-            pending={"hypermnesia-mcp-viz": "cdeust/cortex-viz#130"},
-        )
-        self.assertIsNone(failure)
-        self.assertIn("PENDING", notice)
-        self.assertIn("cortex-viz#130", notice)
-
-    def test_network_failure_degrades_to_notice(self):
-        def down(_repo):
-            raise urllib.error.URLError("offline")
-
-        failure, notice = gate.check_github_pin("p", "o/r", "2.29.0", list_tags=down)
-        self.assertIsNone(failure)  # fail-open: no red run from an outage
-        self.assertIn("network degraded", notice)
-
-    def test_no_releases_repo_is_notice_not_keyerror(self):
-        failure, notice = gate.check_github_pin(
-            "p", "o/r", "1.0.0", list_tags=lambda r: None
-        )
-        self.assertIsNone(failure)
-        self.assertIn("no published releases", notice)
 
     def test_unpublishable_pin_reported(self):
-        failure, _ = gate.check_github_pin(
-            "p", "o/r", "not-a-version", list_tags=lambda r: ["v1.0.0"]
-        )
-        self.assertIn("UNPARSEABLE", failure)
+        for tags, latest in ((["v1.0.0"], "'v1.0.0'"), ([], "'none'")):
+            with self.subTest(tags):
+                failure = gate.check_github_pin(
+                    "p", "o/r", "not-a-version", list_tags=lambda r, tags=tags: tags
+                )
+                self.assertIn("UNPARSEABLE", failure)
+                self.assertIn(f"pin='not-a-version' latest={latest}", failure)
 
     def test_repo_with_only_unparseable_tags_reported(self):
-        failure, _ = gate.check_github_pin(
-            "p", "o/r", "1.0.0", list_tags=lambda r: ["nightly"]
+        failure = gate.check_github_pin(
+            "p", "o/r", "1.0.0", list_tags=lambda r: ["nightly", "weekly"]
         )
         self.assertIn("UNPARSEABLE", failure)
+        self.assertIn("latest='nightly'", failure)
 
 
 if __name__ == "__main__":

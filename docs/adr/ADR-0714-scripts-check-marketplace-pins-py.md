@@ -4,6 +4,8 @@
 
 Status: accepted; preserved from the existing implementation during issue #514.
 
+Records here that describe `PENDING_PINS` and `PENDING_REGISTRY`, that a failure of the network degrades to a notice, or what the gate says of the pin of another plugin are superseded by ADR-1147; the others stand.
+
 These are historical implementation records, not new algorithm or threshold choices.
 Source: `scripts/check_marketplace_pins.py`; original SHA-256 `132ce52b5d15441698b1e4d93c671116f6fc8880bdd4e96e397508ff705145ff`.
 

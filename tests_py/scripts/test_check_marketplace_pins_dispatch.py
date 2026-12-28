@@ -18,7 +18,7 @@ class TestPluginSourceDispatch(unittest.TestCase):
     live against json.schemastore.org/claude-code-marketplace.json), this
     gate implements checkers for 2 (github, local-path). The other 3
     (npm/url/git-subdir) must fail loudly, never pass through silently —
-    a dispatcher returning ([], [], None) for a shape it does not recognize
+    a dispatcher returning ([], None) for a shape it does not recognize
     is exactly the defect class this gate exists to close, reproduced here
     against every schema-legal shape it does not check.
     """
@@ -27,7 +27,7 @@ class TestPluginSourceDispatch(unittest.TestCase):
         return gate._check_plugin_pin("p", "1.0.0", source, Path("."))
 
     def test_npm_source_fails_loudly_not_silently(self):
-        failures, notices, primary = self._dispatch(
+        failures, primary = self._dispatch(
             {"source": "npm", "package": "some-pkg", "version": "1.0.0"}
         )
         self.assertTrue(failures, "npm source must not silently pass")
@@ -36,7 +36,7 @@ class TestPluginSourceDispatch(unittest.TestCase):
         self.assertIsNone(primary)
 
     def test_url_source_fails_loudly_not_silently(self):
-        failures, _, _ = self._dispatch(
+        failures, _ = self._dispatch(
             {"source": "url", "url": "https://example.com/repo.git"}
         )
         self.assertTrue(failures, "url source must not silently pass")
@@ -44,7 +44,7 @@ class TestPluginSourceDispatch(unittest.TestCase):
         self.assertIn("url", failures[0])
 
     def test_git_subdir_source_fails_loudly_not_silently(self):
-        failures, _, _ = self._dispatch(
+        failures, _ = self._dispatch(
             {"source": "git-subdir", "url": "owner/repo", "path": "sub"}
         )
         self.assertTrue(failures, "git-subdir source must not silently pass")
@@ -52,45 +52,36 @@ class TestPluginSourceDispatch(unittest.TestCase):
         self.assertIn("git-subdir", failures[0])
 
     def test_unknown_dict_shape_fails_loudly(self):
-        failures, _, _ = self._dispatch({"source": "ftp"})
+        failures, _ = self._dispatch({"source": "ftp"})
         self.assertTrue(failures)
         self.assertIn("UNRECOGNIZED_SOURCE", failures[0])
 
     def test_non_string_non_dict_source_fails_loudly(self):
-        failures, _, _ = self._dispatch(42)
+        failures, _ = self._dispatch(42)
         self.assertTrue(failures)
         self.assertIn("UNRECOGNIZED_SOURCE", failures[0])
 
     def test_a_version_that_is_no_text_is_named(self):
         for pin in (1.0, 2, ["1.0.0"]):
             with self.subTest(pin):
-                failures, notices, primary = gate._check_plugin_pin(
-                    "p", pin, "./", Path(".")
-                )
-                self.assertEqual((len(failures), notices, primary), (1, [], None))
+                failures, primary = gate._check_plugin_pin("p", pin, "./", Path("."))
+                self.assertEqual((len(failures), primary), (1, None))
                 self.assertIn("PIN_NOT_TEXT", failures[0])
 
     def test_none_source_fails_loudly(self):
-        failures, _, _ = self._dispatch(None)
+        failures, _ = self._dispatch(None)
         self.assertTrue(failures)
         self.assertIn("UNRECOGNIZED_SOURCE", failures[0])
 
     def test_github_source_still_dispatches_to_its_checker(self):
-        # Regression guard for the refactor that split the github branch
-        # into _check_github_source_pin: a github source must NOT fall
-        # into the UNVERIFIED_SOURCE_TYPE/UNRECOGNIZED_SOURCE branches this
-        # test class exists to cover. No live network call: check_github_pin
-        # / check_pin_sha are stubbed at the module level for this test only.
-        with (
-            mock.patch.object(gate, "check_github_pin", return_value=(None, None)),
-            mock.patch.object(gate, "check_pin_sha", return_value=(None, None)),
-        ):
-            failures, notices, primary = self._dispatch(
-                {"source": "github", "repo": "o/r", "sha": "a" * 40}
-            )
-        self.assertEqual(failures, [])
-        self.assertEqual(notices, [])
-        self.assertIsNone(primary)
+        # A github source must NOT fall into the UNVERIFIED_SOURCE_TYPE/
+        # UNRECOGNIZED_SOURCE branches this test class exists to cover. No live
+        # network call: its checker is stubbed for this test only.
+        source = {"source": "github", "repo": "o/r", "sha": "a" * 40}
+        with mock.patch.object(gate, "check_github_source", return_value=["x"]) as it:
+            failures, primary = self._dispatch(source)
+        self.assertEqual((failures, primary), (["x"], None))
+        it.assert_called_once_with("p", "1.0.0", source, "commit")
 
 
 if __name__ == "__main__":

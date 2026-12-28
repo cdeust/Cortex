@@ -2,6 +2,8 @@
 
 Status: accepted; preserved from the existing implementation during issue #514.
 
+Records here that describe `PENDING_PINS`, or a notice for the pin of another plugin, are superseded by ADR-1147; the others stand.
+
 These are historical implementation records, not new algorithm or threshold choices.
 Source: `scripts/marketplace_pins_github.py`; original SHA-256 `ecf8f6f6113a5c1e9a22d1452c1307e7e8a18f3b7a271211700ebf3a232a222f`.
 

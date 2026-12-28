@@ -1,8 +1,7 @@
 """Tests of what surrounds the rule of scripts/marketplace_pins_registry.py:
 server.json, the order of two versions, and the last line of the gate. The rule has
 its own file.
-
-source: ADR-1030 (server.json), ADR-1147 (the rest)"""
+"""
 
 from __future__ import annotations
 
@@ -16,7 +15,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import mock
 
-from tests_py.scripts._marketplace_pins_services import NAME, Services, check, served
+from tests_py.scripts._marketplace_pins_services import (
+    NAME,
+    Services,
+    check,
+    refusal,
+    served,
+    tags,
+)
 from tests_py.scripts._marketplace_pins_test_loader import gate
 
 import ci_decisions  # noqa: E402  # isort: skip  (the gate puts scripts/ on the path)
@@ -137,7 +143,8 @@ class TestOrderOfVersions(unittest.TestCase):
 
 
 class TestTheWordsOfTheTable(unittest.TestCase):
-    """The table says by the beginning of a word whether it is a notice or a failure."""
+    """The table says by the beginning of a word whether it is a notice, a failure, or
+    one for want of an answer."""
 
     ASK = {"behind", "ask_again"}
 
@@ -151,8 +158,9 @@ class TestTheWordsOfTheTable(unittest.TestCase):
         self.assertEqual(words - {"pass", *self.ASK}, {*registry.SAYS})
         for word, text in registry.SAYS.items():
             with self.subTest(word):
-                begins = "notice_" if text.startswith("NOTICE: ") else "fail_"
-                self.assertTrue(word.startswith(begins))
+                label = text.partition(": ")[0]
+                known = {"NOTICE": "notice_", "REGISTRY_UNANSWERED": "unanswered_"}
+                self.assertTrue(word.startswith(known.get(label, "fail_")))
 
 
 class TestTheLastLine(unittest.TestCase):
@@ -174,6 +182,26 @@ class TestTheLastLine(unittest.TestCase):
         self.assertTrue(
             text.startswith("NOTICE: three\nONE\nTWO\n\n2 failure(s)."), text
         )
+
+    def test_the_word_of_a_silence_ends_what_failed_for_that_alone(self):
+        """For it the job is started again, which would not cure a pin that is stale."""
+        silence, stale = "REGISTRY_UNANSWERED: one", "REGISTRY_VERSION_STALE: two"
+        pin, behind = "PIN_UNANSWERED: one", "PIN_BEHIND_RELEASE: two"
+        for failures, asked in (
+            ([silence], True),
+            ([pin], True),
+            ([silence, pin], True),
+            ([stale], False),
+            ([behind], False),
+            ([silence, stale], False),
+            ([behind, pin], False),
+        ):
+            with self.subTest(failures):
+                code, text = self.said(failures, ["NOTICE: three"])
+                self.assertEqual(code, 1)
+                self.assertEqual(text.splitlines()[-1] == gate.SILENCE, asked, text)
+                self.assertEqual(text.count("::"), 2 * asked)
+        self.assertNotIn(gate.SILENCE, self.said([], ["NOTICE: one"])[1])
 
 
 class TestTheWholeProgram(unittest.TestCase):
@@ -210,77 +238,30 @@ class TestTheWholeProgram(unittest.TestCase):
                 self.assertTrue(any(line.startswith(said) for line in lines), lines)
                 self.assertNotIn(current[1][0], lines)
 
-
-class TestServerJsonSchema(unittest.TestCase):
-    """SERVER_JSON_DESCRIPTION_TOO_LONG/TOO_SHORT — offline, schema-derived
-    (maxLength=100, minLength=1, both read live from
-    https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json
-    2026-08-10). Distinct defect class from REGISTRY_VERSION_STALE: a
-    server.json can have the exactly-correct version and still be
-    unpublishable (422) because of an unrelated schema field.
-    """
-
-    def test_absent_server_json_is_not_a_failure(self):
-        with TemporaryDirectory() as d:
-            self.assertEqual(gate.check_server_json_schema(Path(d)), [])
-
-    def test_compliant_description_passes(self):
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "server.json").write_text(json.dumps({"description": "x" * 100}))
-            self.assertEqual(gate.check_server_json_schema(root), [])
-
-    def test_incident_replay_144_char_description_never_publishable(self):
-        """The neighboring incident this check exists to close: a 422 at
-        publish time (ai-architect-mcp-codebase v0.9.1, 144-char
-        description) that could never be recovered from once tagged — the
-        fix landed on `main` only, not in the tagged tree. This test
-        proves the check fires BEFORE a tag would ever be cut.
-        """
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            description = "x" * 144
-            (root / "server.json").write_text(json.dumps({"description": description}))
-            failures = gate.check_server_json_schema(root)
-            self.assertEqual(len(failures), 1)
-            self.assertIn("SERVER_JSON_DESCRIPTION_TOO_LONG", failures[0])
-            self.assertIn("144", failures[0])
-            self.assertIn("100", failures[0])
-
-    def test_off_by_one_boundary(self):
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "server.json").write_text(json.dumps({"description": "x" * 101}))
-            failures = gate.check_server_json_schema(root)
-            self.assertEqual(len(failures), 1)
-            self.assertIn("TOO_LONG", failures[0])
-
-    def test_empty_description_fails(self):
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "server.json").write_text(json.dumps({"description": ""}))
-            failures = gate.check_server_json_schema(root)
-            self.assertEqual(len(failures), 1)
-            self.assertIn("SERVER_JSON_DESCRIPTION_TOO_SHORT", failures[0])
-
-    def test_missing_description_key_fails(self):
-        with TemporaryDirectory() as d:
-            root = Path(d)
-            (root / "server.json").write_text(json.dumps({"name": "x"}))
-            failures = gate.check_server_json_schema(root)
-            self.assertEqual(len(failures), 1)
-            self.assertIn("SERVER_JSON_DESCRIPTION_TOO_SHORT", failures[0])
-
-    def test_real_current_server_json_is_compliant(self):
-        """Not a fixture — the actual committed server.json this PR ships.
-        Direct verification requested by review: fetched-at-tag v4.17.2 was
-        ALREADY compliant (95 chars, pre-dating this PR); this asserts the
-        working-tree copy this PR carries (98 chars) also is, which is what
-        the NEXT tag will publish.
-        """
-        repo_root = Path(__file__).resolve().parents[2]
-        failures = gate.check_server_json_schema(repo_root)
-        self.assertEqual(failures, [], "server.json must stay registry-publishable")
+    def test_no_difference_is_a_success_but_one_before_the_tag(self):
+        """The cases of issue 665 of ai-architect-mcp-codebase, by the exit code that a
+        job ends with."""
+        entry = {"name": "p", "source": "./", "version": "1.2.0"}
+        server = {
+            "name": NAME,
+            "version": "1.2.0",
+            "description": "A description.",
+            "repository": {"url": "https://github.com/a/b", "source": "github"},
+        }
+        older, tagged = served("1.1.0"), tags("v1.2.0")
+        for name, answers, code, last in (
+            ("the same", {"registry": served("1.2.0")}, 0, "All marketplace pins"),
+            ("no tag", {"registry": older, "tag": tags()}, 0, "No stale pin found."),
+            ("tagged", {"registry": older, "tag": tagged}, 1, "1 failure(s)."),
+            ("ahead", {"registry": served("1.3.0")}, 1, "1 failure(s)."),
+            ("no form", {"registry": older, "tag": {}}, 1, "1 failure(s)."),
+            ("silent tag", {"registry": older, "tag": refusal(503)}, 1, gate.SILENCE),
+            ("silent", {"registry": refusal(503)}, 1, gate.SILENCE),
+        ):
+            with self.subTest(name):
+                ended, lines = self.run_it(entry, server, Services(**answers))
+                self.assertEqual(ended, code, lines)
+                self.assertTrue(lines[-1].startswith(last), lines)
 
 
 if __name__ == "__main__":

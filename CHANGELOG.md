@@ -300,14 +300,24 @@ adheres to [Semantic Versioning](https://semver.org/).
   `scripts/marketplace_pins_registry.py` had a list of names, `PENDING_REGISTRY`, and a
   name in it excused any difference: a registry ahead of the repository, and one that a
   release never reached. The entry of this server, written for a release of August, was
-  still there. The gate now reads facts: the version that the registry serves, whether
-  the tag of this version is there, and whether the release run that the tag started
-  goes on. The registry may be behind before the tag and during its release, and at no
-  other time; a newer version always fails, and what cannot be read is named. When the
-  release is over and the registry is still behind, the gate asks it once more, and only
-  this very version passes then. The answers come from
-  `scripts/decisions/registry_version.tsv`, which ai-architect-mcp-codebase proves and
-  shares.
+  still there. The gate now reads facts: the version that the registry serves, and
+  whether the tag of this version is there. The registry may be behind only while GitHub
+  says that there is no such tag; a newer version always fails. Once the tag is there,
+  the gate asks a registry that is behind once more, and only this very version passes
+  then. A registry that does not answer was a notice on a green run; it fails now, with
+  words of its own.
+- `scripts/check_marketplace_pins.py` verifies the plugins of other repositories by one
+  rule (ADR-1147). A version has to be the latest release, a commit has to be on the
+  default branch and to be the one that the tag of the version names, and a `ref` has to
+  agree with them. The latest version beside the commit of an older one passed before.
+  The list `PENDING_PINS`, which was empty, is gone, and a silence of GitHub fails
+  instead of giving a notice.
+- `scripts/check_marketplace_pins.py` tells a limit of GitHub from a refusal: a 403 with
+  the words of a limit, `retry-after` or `x-ratelimit-remaining: 0` can pass later.
+  `scripts/ci_no_answer.py` has that rule.
+- The answers come from `scripts/decisions/registry_version.tsv` and
+  `scripts/decisions/no_answer.tsv`. ai-architect-mcp-codebase proves them and shares
+  them.
 - `scripts/check_marketplace_pins.py` fails when it has nothing to compare: no
   `server.json` or `manifest.json`, no version in one of them, no name in
   `server.json`, or no version for this repository in the marketplace manifest. It said

@@ -70,13 +70,17 @@ version surface alongside the marketplace pin and PyPI — auto-published on
 every `v*` tag by `release.yml`'s `publish-mcp-registry` job (GitHub OIDC,
 no stored secret) and cross-checked by `check_marketplace_pins.py` against
 the version of the marketplace pin. No list says what may differ (ADR-1147): a
-registry that is behind gets a notice before the tag and while the release run
-of the tag goes on, and fails after it (`REGISTRY_VERSION_STALE`); one that is
-ahead always fails (`REGISTRY_VERSION_AHEAD`). A release run that waits for an
-approval does not count as one that goes on. The answers are in
-`scripts/decisions/registry_version.tsv`, which ai-architect-mcp-codebase
-proves. That file, `scripts/ci_decisions.py` and the scripts of the gate are the
-same in both repositories: change them in both. Source: 2026-08-10,
+registry that is behind gets a notice while GitHub says that the tag of the version is
+not there, and fails after that (`REGISTRY_VERSION_STALE`), so the gate is red until
+the release run of the tag has ended; one that is ahead always fails
+(`REGISTRY_VERSION_AHEAD`). A line that begins `REGISTRY_UNANSWERED` or
+`PIN_UNANSWERED` says that a service did not answer: run the command again later. A
+plugin of another repository passes once GitHub said that its version is the latest
+release, and that its commit and its `ref` are those of that version. The answers are
+in `scripts/decisions/registry_version.tsv` and `scripts/decisions/no_answer.tsv`,
+which ai-architect-mcp-codebase proves. Those files, `scripts/ci_decisions.py`,
+`scripts/ci_no_answer.py` and the scripts of the gate are the same in both
+repositories: change them in both. Source: 2026-08-10,
 `io.github.cdeust/hypermnesia-mcp` sat published at 4.17.1 while the
 tag/server.json/PyPI were already at 4.17.2 — the publish step had lived only
 in prose, with nothing committed to run it or verify it happened.
