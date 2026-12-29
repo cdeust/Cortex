@@ -5,7 +5,7 @@ Split out of test_check_marketplace_pins.py (issue: that file crossed the
 test_check_marketplace_pins.py and test_check_marketplace_pins_sha_manifest.py
 import the exact same `gate` module object — one dotted spec load, not two
 independent ones that could see divergent module-level mutable state
-(FROZEN_PINS/PENDING_PINS) across the split.
+(FROZEN_PINS) across the split.
 """
 
 from __future__ import annotations

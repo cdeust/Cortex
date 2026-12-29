@@ -296,6 +296,41 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- No list excuses what the MCP registry serves any more (ADR-1147).
+  `scripts/marketplace_pins_registry.py` had a list of names, `PENDING_REGISTRY`, and a
+  name in it excused any difference: a registry ahead of the repository, and one that a
+  release never reached. The entry of this server, written for a release of August, was
+  still there. The gate now reads facts: the version that the registry serves, and
+  whether the tag of this version is there. The registry may be behind only while GitHub
+  says that there is no such tag; a newer version always fails. Once the tag is there,
+  the gate asks a registry that is behind once more, and only this very version passes
+  then. A registry that does not answer was a notice on a green run; it fails now, with
+  words of its own.
+- `scripts/check_marketplace_pins.py` verifies the plugins of other repositories by one
+  rule (ADR-1147). A version has to be the latest release, a commit has to be on the
+  default branch and to be the one that the tag of the version names, and a `ref` has to
+  agree with them. The latest version beside the commit of an older one passed before.
+  The list `PENDING_PINS`, which was empty, is gone, and a silence of GitHub fails
+  instead of giving a notice.
+- `scripts/check_marketplace_pins.py` tells a limit of GitHub from a refusal: a 403 with
+  the words of a limit, `retry-after` or `x-ratelimit-remaining: 0` can pass later.
+  `scripts/ci_no_answer.py` has that rule.
+- The answers come from `scripts/decisions/registry_version.tsv` and
+  `scripts/decisions/no_answer.tsv`. ai-architect-mcp-codebase proves them and shares
+  them.
+- `scripts/check_marketplace_pins.py` fails when it has nothing to compare: no
+  `server.json` or `manifest.json`, no version in one of them, no name in
+  `server.json`, or no version for this repository in the marketplace manifest. It said
+  "All marketplace pins current." and had not compared them. It accepted a repository
+  without `manifest.json` because this one had none; it has one now.
+- `scripts/check_marketplace_pins.py` names the fault of a `server.json` whose
+  `repository` is plain text, whose description is no text or that is no JSON object,
+  and of a pin that is no text, and it compares a version with a number of more than
+  4300 digits. Each of these stopped it with a Python traceback.
+- `scripts/check_marketplace_pins.py` sent the token of GitHub to the MCP registry, with
+  the headers that it sends to GitHub. The token now goes to GitHub alone.
+- `docs/agent-guidance.md` said that a workflow runs `scripts/check_marketplace_pins.py`.
+  None does since #786; the page now says that it is run by hand.
 - Dependabot keeps Docker's Python 3.14 patch and digest updates but does not
   propose Python 3.15 or newer until the locked native wheels support it.
   The Dockerfiles and wheel compatibility checks are unchanged (PRs #1034,

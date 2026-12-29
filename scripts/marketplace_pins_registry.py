@@ -1,127 +1,188 @@
 """Public MCP registry cross-check for the marketplace pin-staleness gate.
 
-source: ADR-0756"""
+What the gate says is no choice of this file. It reads the facts, and the table
+`decisions/registry_version.tsv` has the answer for each combination of them. The
+table is what the program rattle/registry_version of ai-architect-mcp-codebase
+prints, and that program is proved there. Nobody keeps a list of what is excused.
+
+A word of the table is an order: `behind` asks for the release, `ask_again` asks the
+registry once more, `pass` ends without a word, `notice_` begins a notice, and `fail_`
+and `unanswered_` a failure. The proof reads the words by the same rule (its
+proofs/Words.antt).
+
+source: ADR-0756 (server.json), ADR-1147 (the rule)"""
 
 from __future__ import annotations
 
-import json
+import re
 import sys
-import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
 
 # See marketplace_pins_semver.py's identical bootstrap comment.
 _scripts_dir = str(Path(__file__).resolve().parent)
 if _scripts_dir not in sys.path:
     sys.path.insert(0, _scripts_dir)
-from marketplace_pins_http import HTTP_NOT_FOUND, API_TIMEOUT_S, api_headers  # noqa: E402
+from ci_decisions import decide  # noqa: E402
+from marketplace_pins_github import reference_exists  # noqa: E402
+from marketplace_pins_http import (  # noqa: E402
+    OtherAnswerError,
+    Reading,
+    read,
+    read_json,
+)
+from marketplace_pins_manifests import read_manifest  # noqa: E402
+from marketplace_pins_semver import compare_versions  # noqa: E402
 
 REGISTRY_API = "https://registry.modelcontextprotocol.io/v0/servers"
+OFFICIAL = "io.modelcontextprotocol.registry/official"
 
-# source: ADR-0756
-PENDING_REGISTRY: dict[str, str] = {
-    "io.github.cdeust/hypermnesia-mcp": (
-        "release.yml::publish-mcp-registry (this PR) resolves it on the next "
-        "v* tag push; no CI credential exists to publish it sooner"
-    ),
+# The token of GitHub is not for the registry, so it is not among these.
+REGISTRY_HEADERS = {"Accept": "application/json", "User-Agent": "pin-gate"}
+
+GITHUB_REPOSITORY = re.compile(r"https://github\.com/([\w.-]+/[\w.-]+?)(?:\.git)?/?")
+
+# See UNANSWERED of marketplace_pins_github.py.
+UNANSWERED = "REGISTRY_UNANSWERED: "
+
+# What the gate prints for each answer of the table. {name}, {version} and {tag} are of
+# this repository, {served} is what the registry has, {why} is why a fact is not read.
+SAYS = {
+    "unanswered_registry": UNANSWERED + "{name}: the MCP registry gave {why}, so "
+    "nobody knows which version it serves",
+    "unanswered_tag": UNANSWERED + "{name}: the MCP registry serves {served}, this "
+    "repository is at {version}, and GitHub gave {why} when it was asked for the tag "
+    "{tag}",
+    "unanswered_since": UNANSWERED + "{name}: the MCP registry served {served}, this "
+    "repository is at {version}, and the tag {tag} is there; asked again, the registry "
+    "gave {why}",
+    "notice_not_tagged": "NOTICE: registry: {name} serves {served}, this repository is "
+    "at {version}: there is no tag {tag} yet",
+    "fail_not_served": "REGISTRY_VERSION_STALE: {name}: the MCP registry serves "
+    "{served}, this repository is at {version}, and the tag {tag} is there. While the "
+    "release of {tag} goes on, wait for its end and run this again",
+    "fail_newer": "REGISTRY_VERSION_AHEAD: {name}: the MCP registry serves {served}, "
+    "and this repository is only at {version}",
+    "fail_same_rank": "REGISTRY_VERSION_SAME_RANK: {name}: the MCP registry serves "
+    "{served}, this repository is at {version}, and neither comes after the other: "
+    "release another number",
+    "fail_not_comparable": "REGISTRY_VERSION_NOT_COMPARABLE: {name}: the MCP registry "
+    "serves {served!r}, this repository is at {version!r}, and one of the two is no "
+    "semantic version",
+    "fail_not_understood": "REGISTRY_NOT_UNDERSTOOD: {name}: the MCP registry "
+    "answered {why}, so this gate checks nothing until it can read that",
+    "fail_tag_unread": "REGISTRY_TAG_UNREAD: {name}: the MCP registry serves {served}, "
+    "this repository is at {version}, and nothing says whether {tag} is there: {why}",
 }
 
 
-def list_registry_versions(search_term: str) -> list[tuple[str, str, bool]] | None:
-    """[(name, version, is_latest), ...] for every registry entry matching
-        `search_term`; None when the registry has nothing for it.
+def latest_registry_version(name: str) -> str | None:
+    """The version that the registry says is the latest of this server; None when it
+    has none.
 
-    source: ADR-0756"""
-    url = f"{REGISTRY_API}?search={urllib.parse.quote(search_term)}"
-    req = urllib.request.Request(url, headers=api_headers())
+    source: https://registry.modelcontextprotocol.io/openapi.yaml, "List MCP servers":
+    `version=latest` keeps the latest version of each server, and `search` finds each
+    name that holds the text"""
+    asked = urllib.parse.urlencode({"search": name, "version": "latest", "limit": 100})
+    data = read_json(f"{REGISTRY_API}?{asked}", REGISTRY_HEADERS)
     try:
-        with urllib.request.urlopen(req, timeout=API_TIMEOUT_S) as resp:
-            data = json.load(resp)
-    except urllib.error.HTTPError as e:
-        if e.code == HTTP_NOT_FOUND:
-            return None
-        raise
-    out = []
-    for entry in data.get("servers", []):
-        srv = entry.get("server", {})
-        meta = entry.get("_meta", {}).get(
-            "io.modelcontextprotocol.registry/official", {}
-        )
-        out.append(
-            (srv.get("name", ""), srv.get("version", ""), bool(meta.get("isLatest")))
-        )
-    return out
+        mine = [e for e in data["servers"] if e["server"]["name"] == name]
+        latest = [
+            e["server"]["version"]
+            for e in mine
+            if e["_meta"][OFFICIAL]["isLatest"] is True
+        ]
+        more = data["metadata"].get("nextCursor")
+    except (AttributeError, LookupError, TypeError) as other:
+        raise OtherAnswerError("something that is not its list of servers") from other
+    if len(latest) == 1 and isinstance(latest[0], str):
+        return latest[0]
+    if mine or more:
+        raise OtherAnswerError(f"a list that does not say the latest version of {name}")
+    return None
 
 
-def _resolve_latest_registry_version(registry_name: str, list_versions):
-    """Fetch + narrow to the single 'latest' entry for `registry_name`.
-
-    Returns `(early_result, latest_version)` — exactly one is None.
-    `early_result` is a ready (failure, notice) pair for every terminal
-    case (network failure, nothing found, no 'latest' flag). Split out of
-    `check_registry_version` to keep it under the §4.2 method-size cap.
-    """
-    try:
-        entries = list_versions(registry_name.rsplit("/", 1)[-1])
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as e:
-        notice = (
-            f"NOTICE: registry: network degraded ({e.__class__.__name__}); "
-            f"{registry_name} not verified this run"
-        )
-        return (None, notice), None
-    if entries is None:
-        return (
-            None,
-            f"NOTICE: registry: {registry_name} not found; not comparable",
-        ), None
-    latest = [v for n, v, is_latest in entries if n == registry_name and is_latest]
-    if not latest:
-        notice = (
-            f"NOTICE: registry: no 'latest' entry for {registry_name}; not comparable"
-        )
-        return (None, notice), None
-    return None, latest[0]
+def _compared(version: str, registry: Reading) -> dict[str, bool]:
+    """The facts of this answer of the registry, beside the repository's version."""
+    there = registry.value
+    order = compare_versions(there, version) if isinstance(there, str) else None
+    return {
+        "answered": registry.answered,
+        "understood": registry.understood,
+        "listed": there is not None,
+        "same_text": there == version,
+        "comparable": order is not None,
+        "newer": order == 1,
+        "older": order == -1,
+    }
 
 
-def check_registry_version(
-    registry_name: str,
-    authoritative_version: str,
-    list_versions=list_registry_versions,
-    pending: dict[str, str] | None = None,
-):
-    """Returns (failure, notice) — exactly one is non-None or both None.
+def _repository(url: object) -> str:
+    found = GITHUB_REPOSITORY.fullmatch(url) if isinstance(url, str) else None
+    if not found:
+        raise OtherAnswerError("server.json names no repository of GitHub")
+    return found[1]
 
-    Exact-equality, not "behind": a registry entry ahead of the repo (a
-    republish of a version this repo never tagged) is just as much a lie
-    to whoever reads the registry as one that lags.
-    """
-    if pending is None:
-        pending = PENDING_REGISTRY
-    early_result, registry_version = _resolve_latest_registry_version(
-        registry_name, list_versions
+
+def _release(repository: object, tag: str) -> tuple[str, str]:
+    """Whether the tag excuses a registry that is behind, and why that is not read."""
+    there = read(lambda: reference_exists(_repository(repository), "tags", tag))
+    said = decide(
+        "registry_version",
+        "release",
+        answered=there.answered,
+        understood=there.understood,
+        tagged=there.value is True,
     )
-    if registry_version is None:
-        return early_result
-    if registry_version == authoritative_version:
+    return said, there.why
+
+
+def check_registry_version(name: str, version: str, repository: object):
+    """(failure, notice) of this server, whose repository has this version. Both are
+    None when the registry serves the same one."""
+    tag = f"v{version}"
+    registry = read(lambda: latest_registry_version(name))
+    served, why = registry.value, registry.why
+    said = decide("registry_version", "served", **_compared(version, registry))
+    if said == "behind":
+        said, why = _release(repository, tag)
+    if said == "ask_again":
+        # It can have got the version since, and it answers from a cache.
+        again = read(lambda: latest_registry_version(name))
+        said = decide("registry_version", "again", **_compared(version, again))
+        # Without a new answer, the first one is what is known.
+        served, why = (again.value if again.understood else served), again.why
+    if said == "pass":
         return None, None
-    if registry_name in pending:
-        return (
-            None,
-            f"NOTICE: registry: {registry_name} serves {registry_version}, "
-            f"repo is {authoritative_version} — PENDING: {pending[registry_name]}",
-        )
-    return (
-        f"REGISTRY_VERSION_STALE: {registry_name}: MCP registry serves "
-        f"{registry_version} but this repo's authoritative version is "
-        f"{authoritative_version}",
-        None,
+    served = "no version" if served is None else served
+    text = SAYS[said].format(
+        name=name, version=version, tag=tag, served=served, why=why
     )
+    return (None, text) if said.startswith("notice_") else (text, None)
 
 
 # source: ADR-0756
 SERVER_JSON_DESCRIPTION_MIN_LENGTH = 1
 SERVER_JSON_DESCRIPTION_MAX_LENGTH = 100
+
+
+def _repository_fault(manifest: dict) -> list[str]:
+    """What the registry would refuse in `repository`, which may be absent.
+
+    source: https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json,
+    `Repository`"""
+    if "repository" not in manifest:
+        return []
+    repository = manifest["repository"]
+    if isinstance(repository, dict) and all(
+        isinstance(repository.get(key), str) for key in ("url", "source")
+    ):
+        return []
+    return [
+        f"SERVER_JSON_REPOSITORY_INVALID: server.json gives {repository!r} as its "
+        f"repository; the MCP registry schema requires an object with a `url` and a "
+        f"`source`"
+    ]
 
 
 def check_server_json_schema(root: Path) -> list[str]:
@@ -131,42 +192,46 @@ def check_server_json_schema(root: Path) -> list[str]:
         violation), which a version-only comparison cannot see: a server.json
         can have the exactly-correct version and still be unpublishable.
 
-    source: ADR-0756"""
-    server_json = root / "server.json"
-    if not server_json.is_file():
+    source: ADR-0756 (the description), ADR-1147 (the repository)"""
+    manifest, unread = read_manifest(root / "server.json")
+    if unread:
         return []
-    description = json.loads(server_json.read_text()).get("description", "")
-    length = len(description)
+    failures = _repository_fault(manifest)
+    description = manifest.get("description")
+    length = len(description) if isinstance(description, str) else 0
     if length > SERVER_JSON_DESCRIPTION_MAX_LENGTH:
-        return [
+        failures.append(
             f"SERVER_JSON_DESCRIPTION_TOO_LONG: server.json description is "
             f"{length} chars; the MCP registry schema caps it at "
             f"{SERVER_JSON_DESCRIPTION_MAX_LENGTH} — a tag cut from this "
             f"tree cannot be published (422) and there is no way to publish "
             f"an already-tagged violation after the fact, only a new tag"
-        ]
+        )
     if length < SERVER_JSON_DESCRIPTION_MIN_LENGTH:
-        return [
+        failures.append(
             f"SERVER_JSON_DESCRIPTION_TOO_SHORT: server.json description is "
-            f"empty; the MCP registry schema requires at least "
+            f"empty or no text; the MCP registry schema requires at least "
             f"{SERVER_JSON_DESCRIPTION_MIN_LENGTH} char"
-        ]
-    return []
+        )
+    return failures
 
 
 def check_registry_surface(root: Path, primary_pin: str):
     """Cross-check server.json's own registry `name` against what the
         public MCP registry actually serves, AND server.json's own schema
-        validity (description length).
+        validity (description length, form of the repository).
 
-    source: ADR-0756"""
-    server_json = root / "server.json"
-    if not server_json.is_file():
-        return [], []
-    schema_failures = check_server_json_schema(root)
-    registry_name = json.loads(server_json.read_text()).get("name", "")
-    if not registry_name:
-        return schema_failures, []
-    failure, notice = check_registry_version(registry_name, primary_pin)
-    version_failures = [failure] if failure else []
-    return schema_failures + version_failures, ([notice] if notice else [])
+    source: ADR-0756 (what is compared), ADR-1147 (no file, and no name)"""
+    failures = check_server_json_schema(root)
+    manifest, _ = read_manifest(root / "server.json")
+    name = manifest.get("name")
+    if not (name and isinstance(name, str)):
+        # Nothing could be compared, in this run or in any later one.
+        unnamed = (
+            "REGISTRY_NAME_MISSING: no server.json with a name to ask the registry for"
+        )
+        return [*failures, unnamed], []
+    repository = manifest.get("repository")
+    url = repository.get("url") if isinstance(repository, dict) else None
+    failure, notice = check_registry_version(name, primary_pin, url)
+    return failures + [failure] * bool(failure), [notice] * bool(notice)

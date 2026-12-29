@@ -1,0 +1,503 @@
+served	answered	understood	listed	same_text	comparable	newer	older	answer
+served	0	0	0	0	0	0	0	unanswered_registry
+served	0	0	0	0	0	0	1	unanswered_registry
+served	0	0	0	0	0	1	0	unanswered_registry
+served	0	0	0	0	0	1	1	unanswered_registry
+served	0	0	0	0	1	0	0	unanswered_registry
+served	0	0	0	0	1	0	1	unanswered_registry
+served	0	0	0	0	1	1	0	unanswered_registry
+served	0	0	0	0	1	1	1	unanswered_registry
+served	0	0	0	1	0	0	0	unanswered_registry
+served	0	0	0	1	0	0	1	unanswered_registry
+served	0	0	0	1	0	1	0	unanswered_registry
+served	0	0	0	1	0	1	1	unanswered_registry
+served	0	0	0	1	1	0	0	unanswered_registry
+served	0	0	0	1	1	0	1	unanswered_registry
+served	0	0	0	1	1	1	0	unanswered_registry
+served	0	0	0	1	1	1	1	unanswered_registry
+served	0	0	1	0	0	0	0	unanswered_registry
+served	0	0	1	0	0	0	1	unanswered_registry
+served	0	0	1	0	0	1	0	unanswered_registry
+served	0	0	1	0	0	1	1	unanswered_registry
+served	0	0	1	0	1	0	0	unanswered_registry
+served	0	0	1	0	1	0	1	unanswered_registry
+served	0	0	1	0	1	1	0	unanswered_registry
+served	0	0	1	0	1	1	1	unanswered_registry
+served	0	0	1	1	0	0	0	unanswered_registry
+served	0	0	1	1	0	0	1	unanswered_registry
+served	0	0	1	1	0	1	0	unanswered_registry
+served	0	0	1	1	0	1	1	unanswered_registry
+served	0	0	1	1	1	0	0	unanswered_registry
+served	0	0	1	1	1	0	1	unanswered_registry
+served	0	0	1	1	1	1	0	unanswered_registry
+served	0	0	1	1	1	1	1	unanswered_registry
+served	0	1	0	0	0	0	0	unanswered_registry
+served	0	1	0	0	0	0	1	unanswered_registry
+served	0	1	0	0	0	1	0	unanswered_registry
+served	0	1	0	0	0	1	1	unanswered_registry
+served	0	1	0	0	1	0	0	unanswered_registry
+served	0	1	0	0	1	0	1	unanswered_registry
+served	0	1	0	0	1	1	0	unanswered_registry
+served	0	1	0	0	1	1	1	unanswered_registry
+served	0	1	0	1	0	0	0	unanswered_registry
+served	0	1	0	1	0	0	1	unanswered_registry
+served	0	1	0	1	0	1	0	unanswered_registry
+served	0	1	0	1	0	1	1	unanswered_registry
+served	0	1	0	1	1	0	0	unanswered_registry
+served	0	1	0	1	1	0	1	unanswered_registry
+served	0	1	0	1	1	1	0	unanswered_registry
+served	0	1	0	1	1	1	1	unanswered_registry
+served	0	1	1	0	0	0	0	unanswered_registry
+served	0	1	1	0	0	0	1	unanswered_registry
+served	0	1	1	0	0	1	0	unanswered_registry
+served	0	1	1	0	0	1	1	unanswered_registry
+served	0	1	1	0	1	0	0	unanswered_registry
+served	0	1	1	0	1	0	1	unanswered_registry
+served	0	1	1	0	1	1	0	unanswered_registry
+served	0	1	1	0	1	1	1	unanswered_registry
+served	0	1	1	1	0	0	0	unanswered_registry
+served	0	1	1	1	0	0	1	unanswered_registry
+served	0	1	1	1	0	1	0	unanswered_registry
+served	0	1	1	1	0	1	1	unanswered_registry
+served	0	1	1	1	1	0	0	unanswered_registry
+served	0	1	1	1	1	0	1	unanswered_registry
+served	0	1	1	1	1	1	0	unanswered_registry
+served	0	1	1	1	1	1	1	unanswered_registry
+served	1	0	0	0	0	0	0	fail_not_understood
+served	1	0	0	0	0	0	1	fail_not_understood
+served	1	0	0	0	0	1	0	fail_not_understood
+served	1	0	0	0	0	1	1	fail_not_understood
+served	1	0	0	0	1	0	0	fail_not_understood
+served	1	0	0	0	1	0	1	fail_not_understood
+served	1	0	0	0	1	1	0	fail_not_understood
+served	1	0	0	0	1	1	1	fail_not_understood
+served	1	0	0	1	0	0	0	fail_not_understood
+served	1	0	0	1	0	0	1	fail_not_understood
+served	1	0	0	1	0	1	0	fail_not_understood
+served	1	0	0	1	0	1	1	fail_not_understood
+served	1	0	0	1	1	0	0	fail_not_understood
+served	1	0	0	1	1	0	1	fail_not_understood
+served	1	0	0	1	1	1	0	fail_not_understood
+served	1	0	0	1	1	1	1	fail_not_understood
+served	1	0	1	0	0	0	0	fail_not_understood
+served	1	0	1	0	0	0	1	fail_not_understood
+served	1	0	1	0	0	1	0	fail_not_understood
+served	1	0	1	0	0	1	1	fail_not_understood
+served	1	0	1	0	1	0	0	fail_not_understood
+served	1	0	1	0	1	0	1	fail_not_understood
+served	1	0	1	0	1	1	0	fail_not_understood
+served	1	0	1	0	1	1	1	fail_not_understood
+served	1	0	1	1	0	0	0	fail_not_understood
+served	1	0	1	1	0	0	1	fail_not_understood
+served	1	0	1	1	0	1	0	fail_not_understood
+served	1	0	1	1	0	1	1	fail_not_understood
+served	1	0	1	1	1	0	0	fail_not_understood
+served	1	0	1	1	1	0	1	fail_not_understood
+served	1	0	1	1	1	1	0	fail_not_understood
+served	1	0	1	1	1	1	1	fail_not_understood
+served	1	1	0	0	0	0	0	behind
+served	1	1	0	0	0	0	1	behind
+served	1	1	0	0	0	1	0	behind
+served	1	1	0	0	0	1	1	behind
+served	1	1	0	0	1	0	0	behind
+served	1	1	0	0	1	0	1	behind
+served	1	1	0	0	1	1	0	behind
+served	1	1	0	0	1	1	1	behind
+served	1	1	0	1	0	0	0	behind
+served	1	1	0	1	0	0	1	behind
+served	1	1	0	1	0	1	0	behind
+served	1	1	0	1	0	1	1	behind
+served	1	1	0	1	1	0	0	behind
+served	1	1	0	1	1	0	1	behind
+served	1	1	0	1	1	1	0	behind
+served	1	1	0	1	1	1	1	behind
+served	1	1	1	0	0	0	0	fail_not_comparable
+served	1	1	1	0	0	0	1	fail_not_comparable
+served	1	1	1	0	0	1	0	fail_not_comparable
+served	1	1	1	0	0	1	1	fail_not_comparable
+served	1	1	1	0	1	0	0	fail_same_rank
+served	1	1	1	0	1	0	1	behind
+served	1	1	1	0	1	1	0	fail_newer
+served	1	1	1	0	1	1	1	fail_newer
+served	1	1	1	1	0	0	0	pass
+served	1	1	1	1	0	0	1	pass
+served	1	1	1	1	0	1	0	pass
+served	1	1	1	1	0	1	1	pass
+served	1	1	1	1	1	0	0	pass
+served	1	1	1	1	1	0	1	pass
+served	1	1	1	1	1	1	0	pass
+served	1	1	1	1	1	1	1	pass
+release	answered	understood	tagged	answer
+release	0	0	0	unanswered_tag
+release	0	0	1	unanswered_tag
+release	0	1	0	unanswered_tag
+release	0	1	1	unanswered_tag
+release	1	0	0	fail_tag_unread
+release	1	0	1	fail_tag_unread
+release	1	1	0	notice_not_tagged
+release	1	1	1	ask_again
+again	answered	understood	listed	same_text	comparable	newer	older	answer
+again	0	0	0	0	0	0	0	unanswered_since
+again	0	0	0	0	0	0	1	unanswered_since
+again	0	0	0	0	0	1	0	unanswered_since
+again	0	0	0	0	0	1	1	unanswered_since
+again	0	0	0	0	1	0	0	unanswered_since
+again	0	0	0	0	1	0	1	unanswered_since
+again	0	0	0	0	1	1	0	unanswered_since
+again	0	0	0	0	1	1	1	unanswered_since
+again	0	0	0	1	0	0	0	unanswered_since
+again	0	0	0	1	0	0	1	unanswered_since
+again	0	0	0	1	0	1	0	unanswered_since
+again	0	0	0	1	0	1	1	unanswered_since
+again	0	0	0	1	1	0	0	unanswered_since
+again	0	0	0	1	1	0	1	unanswered_since
+again	0	0	0	1	1	1	0	unanswered_since
+again	0	0	0	1	1	1	1	unanswered_since
+again	0	0	1	0	0	0	0	unanswered_since
+again	0	0	1	0	0	0	1	unanswered_since
+again	0	0	1	0	0	1	0	unanswered_since
+again	0	0	1	0	0	1	1	unanswered_since
+again	0	0	1	0	1	0	0	unanswered_since
+again	0	0	1	0	1	0	1	unanswered_since
+again	0	0	1	0	1	1	0	unanswered_since
+again	0	0	1	0	1	1	1	unanswered_since
+again	0	0	1	1	0	0	0	unanswered_since
+again	0	0	1	1	0	0	1	unanswered_since
+again	0	0	1	1	0	1	0	unanswered_since
+again	0	0	1	1	0	1	1	unanswered_since
+again	0	0	1	1	1	0	0	unanswered_since
+again	0	0	1	1	1	0	1	unanswered_since
+again	0	0	1	1	1	1	0	unanswered_since
+again	0	0	1	1	1	1	1	unanswered_since
+again	0	1	0	0	0	0	0	unanswered_since
+again	0	1	0	0	0	0	1	unanswered_since
+again	0	1	0	0	0	1	0	unanswered_since
+again	0	1	0	0	0	1	1	unanswered_since
+again	0	1	0	0	1	0	0	unanswered_since
+again	0	1	0	0	1	0	1	unanswered_since
+again	0	1	0	0	1	1	0	unanswered_since
+again	0	1	0	0	1	1	1	unanswered_since
+again	0	1	0	1	0	0	0	unanswered_since
+again	0	1	0	1	0	0	1	unanswered_since
+again	0	1	0	1	0	1	0	unanswered_since
+again	0	1	0	1	0	1	1	unanswered_since
+again	0	1	0	1	1	0	0	unanswered_since
+again	0	1	0	1	1	0	1	unanswered_since
+again	0	1	0	1	1	1	0	unanswered_since
+again	0	1	0	1	1	1	1	unanswered_since
+again	0	1	1	0	0	0	0	unanswered_since
+again	0	1	1	0	0	0	1	unanswered_since
+again	0	1	1	0	0	1	0	unanswered_since
+again	0	1	1	0	0	1	1	unanswered_since
+again	0	1	1	0	1	0	0	unanswered_since
+again	0	1	1	0	1	0	1	unanswered_since
+again	0	1	1	0	1	1	0	unanswered_since
+again	0	1	1	0	1	1	1	unanswered_since
+again	0	1	1	1	0	0	0	unanswered_since
+again	0	1	1	1	0	0	1	unanswered_since
+again	0	1	1	1	0	1	0	unanswered_since
+again	0	1	1	1	0	1	1	unanswered_since
+again	0	1	1	1	1	0	0	unanswered_since
+again	0	1	1	1	1	0	1	unanswered_since
+again	0	1	1	1	1	1	0	unanswered_since
+again	0	1	1	1	1	1	1	unanswered_since
+again	1	0	0	0	0	0	0	fail_not_understood
+again	1	0	0	0	0	0	1	fail_not_understood
+again	1	0	0	0	0	1	0	fail_not_understood
+again	1	0	0	0	0	1	1	fail_not_understood
+again	1	0	0	0	1	0	0	fail_not_understood
+again	1	0	0	0	1	0	1	fail_not_understood
+again	1	0	0	0	1	1	0	fail_not_understood
+again	1	0	0	0	1	1	1	fail_not_understood
+again	1	0	0	1	0	0	0	fail_not_understood
+again	1	0	0	1	0	0	1	fail_not_understood
+again	1	0	0	1	0	1	0	fail_not_understood
+again	1	0	0	1	0	1	1	fail_not_understood
+again	1	0	0	1	1	0	0	fail_not_understood
+again	1	0	0	1	1	0	1	fail_not_understood
+again	1	0	0	1	1	1	0	fail_not_understood
+again	1	0	0	1	1	1	1	fail_not_understood
+again	1	0	1	0	0	0	0	fail_not_understood
+again	1	0	1	0	0	0	1	fail_not_understood
+again	1	0	1	0	0	1	0	fail_not_understood
+again	1	0	1	0	0	1	1	fail_not_understood
+again	1	0	1	0	1	0	0	fail_not_understood
+again	1	0	1	0	1	0	1	fail_not_understood
+again	1	0	1	0	1	1	0	fail_not_understood
+again	1	0	1	0	1	1	1	fail_not_understood
+again	1	0	1	1	0	0	0	fail_not_understood
+again	1	0	1	1	0	0	1	fail_not_understood
+again	1	0	1	1	0	1	0	fail_not_understood
+again	1	0	1	1	0	1	1	fail_not_understood
+again	1	0	1	1	1	0	0	fail_not_understood
+again	1	0	1	1	1	0	1	fail_not_understood
+again	1	0	1	1	1	1	0	fail_not_understood
+again	1	0	1	1	1	1	1	fail_not_understood
+again	1	1	0	0	0	0	0	fail_not_served
+again	1	1	0	0	0	0	1	fail_not_served
+again	1	1	0	0	0	1	0	fail_not_served
+again	1	1	0	0	0	1	1	fail_not_served
+again	1	1	0	0	1	0	0	fail_not_served
+again	1	1	0	0	1	0	1	fail_not_served
+again	1	1	0	0	1	1	0	fail_not_served
+again	1	1	0	0	1	1	1	fail_not_served
+again	1	1	0	1	0	0	0	fail_not_served
+again	1	1	0	1	0	0	1	fail_not_served
+again	1	1	0	1	0	1	0	fail_not_served
+again	1	1	0	1	0	1	1	fail_not_served
+again	1	1	0	1	1	0	0	fail_not_served
+again	1	1	0	1	1	0	1	fail_not_served
+again	1	1	0	1	1	1	0	fail_not_served
+again	1	1	0	1	1	1	1	fail_not_served
+again	1	1	1	0	0	0	0	fail_not_comparable
+again	1	1	1	0	0	0	1	fail_not_comparable
+again	1	1	1	0	0	1	0	fail_not_comparable
+again	1	1	1	0	0	1	1	fail_not_comparable
+again	1	1	1	0	1	0	0	fail_same_rank
+again	1	1	1	0	1	0	1	fail_not_served
+again	1	1	1	0	1	1	0	fail_newer
+again	1	1	1	0	1	1	1	fail_newer
+again	1	1	1	1	0	0	0	pass
+again	1	1	1	1	0	0	1	pass
+again	1	1	1	1	0	1	0	pass
+again	1	1	1	1	0	1	1	pass
+again	1	1	1	1	1	0	0	pass
+again	1	1	1	1	1	0	1	pass
+again	1	1	1	1	1	1	0	pass
+again	1	1	1	1	1	1	1	pass
+pin	answered	understood	found	comparable	published	latest	answer
+pin	0	0	0	0	0	0	unanswered_releases
+pin	0	0	0	0	0	1	unanswered_releases
+pin	0	0	0	0	1	0	unanswered_releases
+pin	0	0	0	0	1	1	unanswered_releases
+pin	0	0	0	1	0	0	unanswered_releases
+pin	0	0	0	1	0	1	unanswered_releases
+pin	0	0	0	1	1	0	unanswered_releases
+pin	0	0	0	1	1	1	unanswered_releases
+pin	0	0	1	0	0	0	unanswered_releases
+pin	0	0	1	0	0	1	unanswered_releases
+pin	0	0	1	0	1	0	unanswered_releases
+pin	0	0	1	0	1	1	unanswered_releases
+pin	0	0	1	1	0	0	unanswered_releases
+pin	0	0	1	1	0	1	unanswered_releases
+pin	0	0	1	1	1	0	unanswered_releases
+pin	0	0	1	1	1	1	unanswered_releases
+pin	0	1	0	0	0	0	unanswered_releases
+pin	0	1	0	0	0	1	unanswered_releases
+pin	0	1	0	0	1	0	unanswered_releases
+pin	0	1	0	0	1	1	unanswered_releases
+pin	0	1	0	1	0	0	unanswered_releases
+pin	0	1	0	1	0	1	unanswered_releases
+pin	0	1	0	1	1	0	unanswered_releases
+pin	0	1	0	1	1	1	unanswered_releases
+pin	0	1	1	0	0	0	unanswered_releases
+pin	0	1	1	0	0	1	unanswered_releases
+pin	0	1	1	0	1	0	unanswered_releases
+pin	0	1	1	0	1	1	unanswered_releases
+pin	0	1	1	1	0	0	unanswered_releases
+pin	0	1	1	1	0	1	unanswered_releases
+pin	0	1	1	1	1	0	unanswered_releases
+pin	0	1	1	1	1	1	unanswered_releases
+pin	1	0	0	0	0	0	fail_releases_unread
+pin	1	0	0	0	0	1	fail_releases_unread
+pin	1	0	0	0	1	0	fail_releases_unread
+pin	1	0	0	0	1	1	fail_releases_unread
+pin	1	0	0	1	0	0	fail_releases_unread
+pin	1	0	0	1	0	1	fail_releases_unread
+pin	1	0	0	1	1	0	fail_releases_unread
+pin	1	0	0	1	1	1	fail_releases_unread
+pin	1	0	1	0	0	0	fail_releases_unread
+pin	1	0	1	0	0	1	fail_releases_unread
+pin	1	0	1	0	1	0	fail_releases_unread
+pin	1	0	1	0	1	1	fail_releases_unread
+pin	1	0	1	1	0	0	fail_releases_unread
+pin	1	0	1	1	0	1	fail_releases_unread
+pin	1	0	1	1	1	0	fail_releases_unread
+pin	1	0	1	1	1	1	fail_releases_unread
+pin	1	1	0	0	0	0	fail_no_repository
+pin	1	1	0	0	0	1	fail_no_repository
+pin	1	1	0	0	1	0	fail_no_repository
+pin	1	1	0	0	1	1	fail_no_repository
+pin	1	1	0	1	0	0	fail_no_repository
+pin	1	1	0	1	0	1	fail_no_repository
+pin	1	1	0	1	1	0	fail_no_repository
+pin	1	1	0	1	1	1	fail_no_repository
+pin	1	1	1	0	0	0	fail_not_comparable
+pin	1	1	1	0	0	1	fail_not_comparable
+pin	1	1	1	0	1	0	fail_not_comparable
+pin	1	1	1	0	1	1	fail_not_comparable
+pin	1	1	1	1	0	0	fail_unpublished
+pin	1	1	1	1	0	1	fail_unpublished
+pin	1	1	1	1	1	0	fail_behind
+pin	1	1	1	1	1	1	pass
+commit	answered	understood	found	there	reachable	answer
+commit	0	0	0	0	0	unanswered_commit
+commit	0	0	0	0	1	unanswered_commit
+commit	0	0	0	1	0	unanswered_commit
+commit	0	0	0	1	1	unanswered_commit
+commit	0	0	1	0	0	unanswered_commit
+commit	0	0	1	0	1	unanswered_commit
+commit	0	0	1	1	0	unanswered_commit
+commit	0	0	1	1	1	unanswered_commit
+commit	0	1	0	0	0	unanswered_commit
+commit	0	1	0	0	1	unanswered_commit
+commit	0	1	0	1	0	unanswered_commit
+commit	0	1	0	1	1	unanswered_commit
+commit	0	1	1	0	0	unanswered_commit
+commit	0	1	1	0	1	unanswered_commit
+commit	0	1	1	1	0	unanswered_commit
+commit	0	1	1	1	1	unanswered_commit
+commit	1	0	0	0	0	fail_commit_unread
+commit	1	0	0	0	1	fail_commit_unread
+commit	1	0	0	1	0	fail_commit_unread
+commit	1	0	0	1	1	fail_commit_unread
+commit	1	0	1	0	0	fail_commit_unread
+commit	1	0	1	0	1	fail_commit_unread
+commit	1	0	1	1	0	fail_commit_unread
+commit	1	0	1	1	1	fail_commit_unread
+commit	1	1	0	0	0	fail_no_repository
+commit	1	1	0	0	1	fail_no_repository
+commit	1	1	0	1	0	fail_no_repository
+commit	1	1	0	1	1	fail_no_repository
+commit	1	1	1	0	0	fail_commit_absent
+commit	1	1	1	0	1	fail_commit_absent
+commit	1	1	1	1	0	fail_commit_outside
+commit	1	1	1	1	1	pass
+entry	has_version	has_commit	has_ref	answer
+entry	0	0	0	nothing
+entry	0	0	1	nothing
+entry	0	1	0	commit
+entry	0	1	1	commit
+entry	1	0	0	version
+entry	1	0	1	ref
+entry	1	1	0	commit
+entry	1	1	1	commit
+name	known	answered	understood	there	same	moves	holds	answer
+name	0	0	0	0	0	0	0	told
+name	0	0	0	0	0	0	1	told
+name	0	0	0	0	0	1	0	told
+name	0	0	0	0	0	1	1	told
+name	0	0	0	0	1	0	0	told
+name	0	0	0	0	1	0	1	told
+name	0	0	0	0	1	1	0	told
+name	0	0	0	0	1	1	1	told
+name	0	0	0	1	0	0	0	told
+name	0	0	0	1	0	0	1	told
+name	0	0	0	1	0	1	0	told
+name	0	0	0	1	0	1	1	told
+name	0	0	0	1	1	0	0	told
+name	0	0	0	1	1	0	1	told
+name	0	0	0	1	1	1	0	told
+name	0	0	0	1	1	1	1	told
+name	0	0	1	0	0	0	0	told
+name	0	0	1	0	0	0	1	told
+name	0	0	1	0	0	1	0	told
+name	0	0	1	0	0	1	1	told
+name	0	0	1	0	1	0	0	told
+name	0	0	1	0	1	0	1	told
+name	0	0	1	0	1	1	0	told
+name	0	0	1	0	1	1	1	told
+name	0	0	1	1	0	0	0	told
+name	0	0	1	1	0	0	1	told
+name	0	0	1	1	0	1	0	told
+name	0	0	1	1	0	1	1	told
+name	0	0	1	1	1	0	0	told
+name	0	0	1	1	1	0	1	told
+name	0	0	1	1	1	1	0	told
+name	0	0	1	1	1	1	1	told
+name	0	1	0	0	0	0	0	told
+name	0	1	0	0	0	0	1	told
+name	0	1	0	0	0	1	0	told
+name	0	1	0	0	0	1	1	told
+name	0	1	0	0	1	0	0	told
+name	0	1	0	0	1	0	1	told
+name	0	1	0	0	1	1	0	told
+name	0	1	0	0	1	1	1	told
+name	0	1	0	1	0	0	0	told
+name	0	1	0	1	0	0	1	told
+name	0	1	0	1	0	1	0	told
+name	0	1	0	1	0	1	1	told
+name	0	1	0	1	1	0	0	told
+name	0	1	0	1	1	0	1	told
+name	0	1	0	1	1	1	0	told
+name	0	1	0	1	1	1	1	told
+name	0	1	1	0	0	0	0	told
+name	0	1	1	0	0	0	1	told
+name	0	1	1	0	0	1	0	told
+name	0	1	1	0	0	1	1	told
+name	0	1	1	0	1	0	0	told
+name	0	1	1	0	1	0	1	told
+name	0	1	1	0	1	1	0	told
+name	0	1	1	0	1	1	1	told
+name	0	1	1	1	0	0	0	told
+name	0	1	1	1	0	0	1	told
+name	0	1	1	1	0	1	0	told
+name	0	1	1	1	0	1	1	told
+name	0	1	1	1	1	0	0	told
+name	0	1	1	1	1	0	1	told
+name	0	1	1	1	1	1	0	told
+name	0	1	1	1	1	1	1	told
+name	1	0	0	0	0	0	0	unanswered_name
+name	1	0	0	0	0	0	1	unanswered_name
+name	1	0	0	0	0	1	0	unanswered_name
+name	1	0	0	0	0	1	1	unanswered_name
+name	1	0	0	0	1	0	0	unanswered_name
+name	1	0	0	0	1	0	1	unanswered_name
+name	1	0	0	0	1	1	0	unanswered_name
+name	1	0	0	0	1	1	1	unanswered_name
+name	1	0	0	1	0	0	0	unanswered_name
+name	1	0	0	1	0	0	1	unanswered_name
+name	1	0	0	1	0	1	0	unanswered_name
+name	1	0	0	1	0	1	1	unanswered_name
+name	1	0	0	1	1	0	0	unanswered_name
+name	1	0	0	1	1	0	1	unanswered_name
+name	1	0	0	1	1	1	0	unanswered_name
+name	1	0	0	1	1	1	1	unanswered_name
+name	1	0	1	0	0	0	0	unanswered_name
+name	1	0	1	0	0	0	1	unanswered_name
+name	1	0	1	0	0	1	0	unanswered_name
+name	1	0	1	0	0	1	1	unanswered_name
+name	1	0	1	0	1	0	0	unanswered_name
+name	1	0	1	0	1	0	1	unanswered_name
+name	1	0	1	0	1	1	0	unanswered_name
+name	1	0	1	0	1	1	1	unanswered_name
+name	1	0	1	1	0	0	0	unanswered_name
+name	1	0	1	1	0	0	1	unanswered_name
+name	1	0	1	1	0	1	0	unanswered_name
+name	1	0	1	1	0	1	1	unanswered_name
+name	1	0	1	1	1	0	0	unanswered_name
+name	1	0	1	1	1	0	1	unanswered_name
+name	1	0	1	1	1	1	0	unanswered_name
+name	1	0	1	1	1	1	1	unanswered_name
+name	1	1	0	0	0	0	0	fail_name_unread
+name	1	1	0	0	0	0	1	fail_name_unread
+name	1	1	0	0	0	1	0	fail_name_unread
+name	1	1	0	0	0	1	1	fail_name_unread
+name	1	1	0	0	1	0	0	fail_name_unread
+name	1	1	0	0	1	0	1	fail_name_unread
+name	1	1	0	0	1	1	0	fail_name_unread
+name	1	1	0	0	1	1	1	fail_name_unread
+name	1	1	0	1	0	0	0	fail_name_unread
+name	1	1	0	1	0	0	1	fail_name_unread
+name	1	1	0	1	0	1	0	fail_name_unread
+name	1	1	0	1	0	1	1	fail_name_unread
+name	1	1	0	1	1	0	0	fail_name_unread
+name	1	1	0	1	1	0	1	fail_name_unread
+name	1	1	0	1	1	1	0	fail_name_unread
+name	1	1	0	1	1	1	1	fail_name_unread
+name	1	1	1	0	0	0	0	fail_name_absent
+name	1	1	1	0	0	0	1	fail_name_absent
+name	1	1	1	0	0	1	0	fail_name_absent
+name	1	1	1	0	0	1	1	fail_name_absent
+name	1	1	1	0	1	0	0	fail_name_absent
+name	1	1	1	0	1	0	1	fail_name_absent
+name	1	1	1	0	1	1	0	fail_name_absent
+name	1	1	1	0	1	1	1	fail_name_absent
+name	1	1	1	1	0	0	0	fail_name_elsewhere
+name	1	1	1	1	0	0	1	fail_name_elsewhere
+name	1	1	1	1	0	1	0	fail_name_elsewhere
+name	1	1	1	1	0	1	1	pass
+name	1	1	1	1	1	0	0	pass
+name	1	1	1	1	1	0	1	pass
+name	1	1	1	1	1	1	0	pass
+name	1	1	1	1	1	1	1	pass

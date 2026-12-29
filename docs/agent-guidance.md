@@ -59,8 +59,9 @@ A release is not shipped until its pins move. The tag/GitHub-release/PyPI
 steps deliver nothing to plugin installs by themselves — installs subscribe
 via `.claude-plugin/marketplace.json` pins. The release checklist therefore
 ENDS with: bump the marketplace pin(s) and `server.json`, and confirm
-`python3 scripts/check_marketplace_pins.py` exits 0. CI enforces this
-(marketplace-pins workflow: PR/push on the manifest + weekly cron), source:
+`python3 scripts/check_marketplace_pins.py` exits 0, without a NOTICE of the
+registry, once the release run of the tag has ended. No workflow of this
+repository runs it (its workflow went with #786), so it is run by hand. Source:
 the 2026-07-25 incident where six zetetic-team-subagents releases and two
 cortex-viz releases shipped to zero installs (#179).
 
@@ -68,11 +69,21 @@ The public MCP registry (`io.github.cdeust/hypermnesia-mcp`) is a third
 version surface alongside the marketplace pin and PyPI — auto-published on
 every `v*` tag by `release.yml`'s `publish-mcp-registry` job (GitHub OIDC,
 no stored secret) and cross-checked by `check_marketplace_pins.py` against
-`server.json`'s own declared version (`REGISTRY_VERSION_STALE`). Source:
-2026-08-10, `io.github.cdeust/hypermnesia-mcp` sat published at 4.17.1
-while the tag/server.json/PyPI were already at 4.17.2 — the publish step
-had lived only in prose, with nothing committed to run it or verify it
-happened.
+the version of the marketplace pin. No list says what may differ (ADR-1147): a
+registry that is behind gets a notice while GitHub says that the tag of the version is
+not there, and fails after that (`REGISTRY_VERSION_STALE`), so the gate is red until
+the release run of the tag has ended; one that is ahead always fails
+(`REGISTRY_VERSION_AHEAD`). A line that begins `REGISTRY_UNANSWERED` or
+`PIN_UNANSWERED` says that a service did not answer: run the command again later. A
+plugin of another repository passes once GitHub said that its version is the latest
+release, and that its commit and its `ref` are those of that version. The answers are
+in `scripts/decisions/registry_version.tsv` and `scripts/decisions/no_answer.tsv`,
+which ai-architect-mcp-codebase proves. Those files, `scripts/ci_decisions.py`,
+`scripts/ci_no_answer.py` and the scripts of the gate are the same in both
+repositories: change them in both. Source: 2026-08-10,
+`io.github.cdeust/hypermnesia-mcp` sat published at 4.17.1 while the
+tag/server.json/PyPI were already at 4.17.2 — the publish step had lived only
+in prose, with nothing committed to run it or verify it happened.
 
 ## Architecture
 

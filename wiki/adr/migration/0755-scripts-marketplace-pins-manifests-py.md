@@ -2,6 +2,8 @@
 
 Status: accepted; preserved from the existing implementation during issue #514.
 
+The record here that an absent file, or a missing version key, is not a failure is superseded by ADR-1147: both repositories that hold the gate have a `manifest.json` now. The others stand.
+
 These are historical implementation records, not new algorithm or threshold choices.
 Source: `scripts/marketplace_pins_manifests.py`; original SHA-256 `1b46cbec2ea5cc497d856b61a71091611d03de8ff0e4fbef087b840eb48cfb42`.
 

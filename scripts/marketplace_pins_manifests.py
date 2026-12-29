@@ -16,19 +16,37 @@ ROOT_VERSION_MANIFESTS: tuple[tuple[str, str, str], ...] = (
 )
 
 
-def check_root_manifests(root: Path, primary_pin: str) -> list[str]:
-    """Flag every root manifest whose version disagrees with the primary pin.
+def read_manifest(path: Path) -> tuple[dict, str]:
+    """What this file holds, and why that is not known."""
+    if not path.is_file():
+        return {}, "is not there"
+    try:
+        held = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError:
+        held = None
+    return (held, "") if isinstance(held, dict) else ({}, "holds no JSON object")
 
-    source: ADR-0755"""
+
+def check_root_manifests(root: Path, primary_pin: str) -> list[str]:
+    """Flag every root manifest that does not have the version of the primary pin.
+
+    Each repository that holds this gate ships both files. A release without one of
+    them has no entry in the registry, or no bundle, so its absence is named too.
+
+    source: ADR-0755 (the versions), ADR-1147 (a file or a version that is not there)"""
     failures: list[str] = []
     for filename, key, failure_class in ROOT_VERSION_MANIFESTS:
-        path = root / filename
-        if not path.is_file():
-            continue
-        version = json.loads(path.read_text()).get(key, "")
-        if version and version != primary_pin:
+        held, fault = read_manifest(root / filename)
+        if fault:
+            unread = failure_class.replace("_SPLIT", "_UNREAD")
             failures.append(
-                f"{failure_class}: {filename} says {version} "
+                f"{unread}: {filename} {fault}, "
+                f"and the primary marketplace pin is {primary_pin}"
+            )
+        elif (version := held.get(key)) != primary_pin:
+            says = f"says {version}" if version else f"has no {key}"
+            failures.append(
+                f"{failure_class}: {filename} {says} "
                 f"but the primary marketplace pin is {primary_pin}"
             )
     return failures
