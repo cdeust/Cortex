@@ -21,6 +21,8 @@ _STORE_REACHING = re.compile(
 _SETTLE_EXEMPT = {
     # Refuses to start unless DATABASE_URL names its own nonexistent socket.
     "collect_response_budget_payloads.py",
+    # Imports only handlers.history_reading, which reads git, not the store.
+    "history_distill.py",
     # Imports only handlers.wiki_rename, which edits wiki files, not the store.
     "wiki_bulk_migrate.py",
 }
