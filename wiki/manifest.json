@@ -3756,6 +3756,10 @@
       "mirror": "ADR-1148-the-history-of-a-repository-becomes-sourced-facts-checked-before-use.md",
       "path": "adr/cortex/1148-the-history-of-a-repository-becomes-sourced-facts-checked-before-use.md"
     },
+    "ADR-1149": {
+      "mirror": "ADR-1149-one-content-word-is-enough-on-both-stores.md",
+      "path": "adr/cortex/1149-one-content-word-is-enough-on-both-stores.md"
+    },
     "ADR-9852": {
       "mirror": "ADR-9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md",
       "path": "adr/cortex/9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md"

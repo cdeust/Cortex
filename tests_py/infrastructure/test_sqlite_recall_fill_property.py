@@ -19,7 +19,7 @@ import numpy as np
 import pytest
 
 from mcp_server.infrastructure.sqlite_store import SqliteMemoryStore
-from mcp_server.shared.code_tokenize import expand_fts_query
+from mcp_server.shared.lexical_query import fts5_any_word_or_part
 from mcp_server.shared.tie_groups import ordered_sum, tied_rrf
 
 # source: sqlite_schema.py memories_vec embedding float[384]
@@ -110,7 +110,7 @@ def _signal_rows(store, args: dict, pool: int) -> list[list]:
                 (args["emb"],),
             ).fetchall()
         ]
-    match = expand_fts_query(args["text"])
+    match = fts5_any_word_or_part(args["text"])
     if w["fts"] > 0 and match:
         out[1] = [
             (r["rowid"], r["s"])

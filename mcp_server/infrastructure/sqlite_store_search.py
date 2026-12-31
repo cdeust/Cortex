@@ -15,7 +15,7 @@ from typing import Any
 
 import numpy as np
 
-from mcp_server.shared.code_tokenize import expand_fts_query as _expand_fts_query
+from mcp_server.shared.lexical_query import fts5_any_word_or_part
 from mcp_server.infrastructure.sqlite_scope_clause import directory_scope_clause
 from mcp_server.shared.tie_groups import TieGroup, group_credit, ranked_credits
 
@@ -44,7 +44,8 @@ class SqliteSearchMixin:
         source: ADR-1109"""
         if not query_text or weight <= 0:
             return [], None
-        match = _expand_fts_query(query_text)
+        # source: ADR-1149 -- one word is enough, as on PostgreSQL (ADR-0537).
+        match = fts5_any_word_or_part(query_text)
         if not match:
             return [], None
         return self._fts_pool(match, weight, k, pool)
