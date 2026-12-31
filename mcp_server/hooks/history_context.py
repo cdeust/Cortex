@@ -66,7 +66,7 @@ class SessionState:
 
     def _read(self) -> dict[str, Any]:
         try:
-            return json.loads(self._path.read_text(encoding="utf-8"))
+            return json.loads(self._path.read_bytes().decode())
         except (OSError, ValueError):
             return {}  # a lost state only means that a fact may be shown twice
 

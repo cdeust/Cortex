@@ -31,7 +31,6 @@ class TicketRecord:
     is_pull_request: bool
     created_at: str
     updated_at: str
-    closed_at: str
     title: str
     body: str
     labels: tuple[str, ...] = ()
@@ -40,7 +39,7 @@ class TicketRecord:
 
 def _records(folder: Path) -> Iterator[dict[str, Any]]:
     for file in sorted(folder.glob("*.json")):
-        loaded = json.loads(file.read_text(encoding="utf-8"))
+        loaded = json.loads(file.read_bytes().decode())  # UTF-8, the default
         if not isinstance(loaded, list):
             raise ValueError(f"{file}: expected a list of records")
         yield from loaded
@@ -61,7 +60,6 @@ def _ticket(raw: dict[str, Any]) -> TicketRecord:
         is_pull_request="pull_request" in raw or "merged_at" in raw,
         created_at=raw.get("created_at") or _date(raw),
         updated_at=_date(raw),
-        closed_at=raw.get("closed_at") or "",
         title=raw.get("title") or "",
         body=raw.get("body") or "",
         labels=tuple(label["name"] for label in raw.get("labels") or []),
@@ -78,7 +76,7 @@ def read_tickets(folder: Path, until: str = "") -> list[TicketRecord]:
     GitHub writes its dates as UTC instants, so they compare as text."""
     if not folder.is_dir():
         raise FileNotFoundError(f"no ticket export at {folder}")
-    limit = utc_instant(until) if until else ""
+    limit = until and utc_instant(until)
     tickets: dict[int, TicketRecord] = {}
     comments: list[tuple[str, int, str]] = []
     for raw in _records(folder):
@@ -86,7 +84,7 @@ def read_tickets(folder: Path, until: str = "") -> list[TicketRecord]:
             continue
         if "issue_url" in raw:
             if _is_person(raw) and raw.get("body"):
-                number = int(raw["issue_url"].rsplit("/", 1)[-1])
+                number = int(raw["issue_url"].rpartition("/")[2])
                 written = raw.get("created_at") or _date(raw)
                 comments.append((written, number, raw["body"]))
         elif "number" in raw:

@@ -134,6 +134,17 @@ def test_a_record_the_gate_would_break_is_left_out_and_counted(tmp_path, line):
     kept, _tickets_read, manifest = ledger.read_ledger(tmp_path)
     assert kept == [*_facts("plain", 5), *_facts("more", 5)]
     assert left_out == manifest["left_out"] == {"facts": 1, "tickets": 0}
+    # The files that hold what was kept are still told apart by their kind.
+    names = manifest["files"]["facts"]
+    assert names and all(name.startswith("facts-") for name in names)
+
+
+def test_every_record_left_out_is_counted_whatever_file_it_was_meant_for(tmp_path):
+    broken = 'password=os.environ["X"]'
+    facts = [broken, *_facts("plain", 150), broken]  # more than one file holds
+    left_out = ledger.write_ledger(tmp_path, facts, [], _MANIFEST)
+    assert left_out == {"facts": 2, "tickets": 0}
+    assert ledger.read_ledger(tmp_path)[0] == _facts("plain", 150)
 
 
 def test_an_event_the_agent_read_and_kept_nothing_of_is_there(tmp_path):

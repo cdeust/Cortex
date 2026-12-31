@@ -46,8 +46,7 @@ _PER_FILE = 100
 def ledger_dir(root: Path) -> Path:
     """The ledger folder of the project at ``root``."""
     project = cwd_to_project_id(str(root))
-    if not project:
-        raise ValueError(f"no project at {root}")
+    assert project is not None  # the text of a path is never empty
     return HISTORY_DIR / project
 
 
@@ -99,7 +98,7 @@ def write_ledger(
 
 
 def _read_lines(path: Path) -> list[dict[str, Any]]:
-    text = path.read_text(encoding="utf-8")
+    text = path.read_bytes().decode()  # UTF-8, bytes.decode default
     return [json.loads(line) for line in text.split("\n") if line.strip()]
 
 
@@ -117,7 +116,7 @@ def read_ledger(
     """Fact texts, ticket records and manifest; None when nothing was read yet."""
     if not (folder / _MANIFEST).is_file():
         return None
-    manifest = json.loads((folder / _MANIFEST).read_text(encoding="utf-8"))
+    manifest = json.loads((folder / _MANIFEST).read_bytes().decode())
     facts, tickets = (
         [row for name in manifest["files"][kind] for row in _read_lines(folder / name)]
         for kind in _KINDS

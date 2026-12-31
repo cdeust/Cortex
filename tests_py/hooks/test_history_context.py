@@ -45,8 +45,10 @@ class Session:
         return hook.process_event({**self.common, **event})
 
     def tool(self, path: object, name: str = "Read") -> str:
+        return self.tool_with({"file_path": path}, name)
+
+    def tool_with(self, inputs: object, name: str = "Read") -> str:
         event = {"hook_event_name": "PostToolUse", "tool_name": name}
-        inputs = {"file_path": path}
         return hook.process_event({**self.common, **event, "tool_input": inputs})
 
 
@@ -108,6 +110,15 @@ def test_a_file_outside_the_project_or_another_tool_says_nothing(repo, session):
     assert session.tool(_BESIDE, "Bash") == ""
 
 
+def test_a_call_about_no_file_of_the_project_leaves_no_trace(repo, session):
+    repo.ingest()
+    assert session.tool("/etc/passwd") == session.tool(_BESIDE, "Bash") == ""
+    for inputs in ({}, None, _BESIDE, [_BESIDE]):
+        assert session.tool_with(inputs) == ""
+    state = hook.SessionState(session.common["session_id"])
+    assert (state.task, state.sources, state.files) == ("", [], [])
+
+
 def _rewrite(repo: HistoryRepo) -> None:
     repo.write(_FIXED, "def upload(connection):\n    return queue(connection)\n")
 
@@ -148,6 +159,17 @@ def test_the_state_keeps_no_secret_and_no_old_session(repo, session):
         Session(repo, f"{session.common['session_id']} {number}").prompt("x")
     kept = json.loads(_STATE.read_text(encoding="utf-8"))
     assert len(kept) == 20 and session.common["session_id"] not in kept
+
+
+def test_a_session_still_in_use_is_not_an_old_one(repo, session):
+    repo.ingest()
+    assert session.prompt(TASK)
+    others = [f"{session.common['session_id']} {number}" for number in range(20)]
+    for name in others[:-1]:
+        Session(repo, name).prompt("x")
+    session.prompt("x")
+    Session(repo, others[-1]).prompt("x")  # one more than the file keeps
+    assert session.prompt(TASK) == ""  # it was shown in this session
 
 
 def test_a_damaged_state_is_an_empty_one(repo, session):

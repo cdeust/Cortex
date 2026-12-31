@@ -11,6 +11,7 @@ source: ADR-1148"""
 
 from __future__ import annotations
 
+import io
 import os
 import re
 import subprocess
@@ -27,7 +28,7 @@ _BETWEEN = "\0\0\0"
 _LOG_FORMAT = ("-z", "--format=%x00%x00%H%x00%cd%x00=%B%x00")
 _DATES = "--date=format-local:%Y-%m-%dT%H:%M:%SZ"
 _REVERTS = re.compile(r"This reverts commit ([0-9a-f]{7,64})(, reversing)?")
-_HUNK = re.compile(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
+_ADDED_TO = re.compile(r"^\+\+\+ b/(.*)", re.MULTILINE)
 _HEX = re.compile(r"[0-9a-f]{7,64}")
 # source: ADR-1148 — operational cap; `git log --name-only` on the 18 591 commits
 # of sqlalchemy took 46 s, measured 2026-12-31 on 4 cores
@@ -69,7 +70,7 @@ def _inherited() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def _run(root: Path, args: list[str], stdin: str = "") -> bytes:
+def _run(root: Path, args: list[str], stdin: str) -> bytes:
     try:
         done = subprocess.run(
             ["git", "--no-replace-objects", "-C", str(root), *_PLAIN, *args],
@@ -77,12 +78,11 @@ def _run(root: Path, args: list[str], stdin: str = "") -> bytes:
             env={**_inherited(), **_ENV},
             capture_output=True,
             timeout=_TIMEOUT_S,
-            check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise HistoryReadError(f"git {args[0]}: {exc}") from exc
     if done.returncode != 0:
-        said = done.stderr.decode("utf-8", "replace").strip()
+        said = done.stderr.decode(errors="replace").strip()
         raise HistoryReadError(f"git {args[0]}: {said[:300]}")
     return done.stdout
 
@@ -93,7 +93,7 @@ def run_git(root: Path, args: list[str], stdin: str = "") -> str:
     A carriage return stays one: read as a line end, it would let a line of a
     file or of a message pass for a line of git's.
     """
-    return _run(root, args, stdin).decode("utf-8", "replace")
+    return _run(root, args, stdin).decode(errors="replace")  # UTF-8, the default
 
 
 def path_in_clone(root: Path) -> str:
@@ -169,14 +169,12 @@ def read_blob(root: Path, blob: str) -> str:
 def read_blobs(root: Path, blobs: Iterable[str]) -> dict[str, str]:
     """Many blobs in one git process; a name git does not hold is left out."""
     asked = "".join(f"{blob}\n" for blob in sorted(set(blobs)))
-    found, at, out = {}, 0, _run(root, ["cat-file", "--batch"], asked)
-    while at < len(out):
-        end = out.index(b"\n", at)
-        name, kind, *size = out[at:end].decode("ascii").split()
-        at = end + 1
+    found, out = {}, io.BytesIO(_run(root, ["cat-file", "--batch"], asked))
+    for header in out:
+        name, _kind, *size = header.decode().split()
         if size:
-            found[name] = out[at : at + int(size[0])].decode("utf-8", "replace")
-            at += int(size[0]) + 1
+            found[name] = out.read(int(size[0])).decode(errors="replace")
+            out.read(1)  # the line end git writes after a file
     return found
 
 
@@ -194,7 +192,7 @@ def added_lines(root: Path, shas: list[str]) -> dict[str, dict[str, list[str]]]:
     out = run_git(
         root,
         [
-            "log", "--no-walk=unsorted", "--stdin", "-p", "--unified=0", "--no-color",
+            "log", "--no-walk=unsorted", "--stdin", "--unified=0", "--no-color",
             "--no-ext-diff", "--no-textconv", "--no-renames", "--format=commit %H",
         ],
         "\n".join(shas) + "\n",
@@ -208,19 +206,16 @@ def added_lines(root: Path, shas: list[str]) -> dict[str, dict[str, list[str]]]:
 
 
 def _added_by_file(patch: str) -> dict[str, list[str]]:
-    """Lines added per file. A hunk says how many lines it has, so an added line
-    that looks like a file header stays a line."""
+    """Lines added per file. The name of a file stands before its first hunk, so
+    an added line that looks like a file header stays a line. A file whose name
+    git writes in quotes is left out."""
     added: dict[str, list[str]] = {}
-    path, left = "", 0
-    for line in patch.split("\n"):
-        if left and line[:1] in ("+", "-"):
-            left -= 1
-            if line[0] == "+" and path:
-                added.setdefault(path, []).append(line[1:])
-        elif line.startswith("+++ "):
-            path = line[6:].strip() if line.startswith("+++ b/") else ""
-        elif hunk := _HUNK.match(line):
-            left = int(hunk[1] or 1) + int(hunk[2] or 1)
+    for part in re.split(r"^diff --git ", patch, flags=re.MULTILINE)[1:]:
+        head, _, hunks = part.partition("\n@@ ")
+        name = _ADDED_TO.search(head)
+        lines = [line[1:] for line in hunks.split("\n") if line.startswith("+")]
+        if name and lines:
+            added[name[1].strip()] = lines
     return added
 
 
@@ -250,10 +245,14 @@ def read_reverts(root: Path, rev: str) -> dict[str, str]:
 
 
 def read_tree_file(root: Path, path: str) -> str | None:
-    """A file of the working tree; None when it is absent or outside ``root``."""
+    """A file of the working tree; None when it is absent or outside ``root``.
+
+    It is read the way ``read_blob`` reads the same file of a commit."""
     target = root / path_inside(root, path)
     try:
-        return target.read_text("utf-8", "replace") if target.is_file() else None
+        if not target.is_file():
+            return None  # a pipe would never end
+        return target.read_bytes().decode(errors="replace")
     except OSError:
         return None  # not readable
 

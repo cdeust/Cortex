@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -37,7 +38,7 @@ def test_a_message_cannot_forge_a_commit(repo):
 
 @pytest.mark.skipif(sys.platform == "win32", reason="names Windows does not allow")
 def test_paths_come_back_as_they_are(repo):
-    names = ("café.py", 'q"uote.py', "tab\tx.py", "new\nline.py", " space .py")
+    names = ("café.py", 'q"uote.py', "tab\tx.py", "new\nline.py", " space .py", "z/X")
     sha = repo.commit_files("odd names", dict.fromkeys(names, "value = 1\n"))
     (commit,) = git.read_commits(repo.root, "HEAD")
     assert set(commit.paths) == set(names) == set(git.list_files(repo.root, sha))
@@ -47,6 +48,7 @@ def test_an_empty_message_and_an_empty_commit_are_read(repo):
     repo.commit("nothing changed")
     repo.git("commit", "-q", "--allow-empty", "--allow-empty-message", "-m", "")
     assert _messages(repo) == ["", "nothing changed"]
+    assert [commit.paths for commit in git.read_commits(repo.root, "HEAD")] == [(), ()]
 
 
 def test_a_carriage_return_does_not_cut_a_line(repo):
@@ -64,6 +66,20 @@ def test_a_line_that_looks_like_a_header_stays_a_line(repo):
     assert git.added_lines(repo.root, [changed])[changed] == {
         "a.txt": ["-- a/evil.py", "x = 2"]
     }
+
+
+def test_each_file_of_a_commit_gets_the_lines_added_to_it(repo):
+    repo.commit("start", a_py="1\n2\n3\n4\n", b_py="1\n2\n", c_py="1\n2\n")
+    sha = repo.commit("next", a_py="one\n2\n3\nfour\n", b_py="two\nmore", c_py="1\n")
+    assert git.added_lines(repo.root, [sha]) == {
+        sha: {"a.py": ["one", "four"], "b.py": ["two", "more"]}
+    }
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="names Windows does not allow")
+def test_a_file_git_names_in_quotes_is_left_out_and_not_misnamed(repo):
+    sha = repo.commit_files("odd", {"b.py": "1\n", 'q"u.py': "2\n", "t\tx.py": "3\n"})
+    assert git.added_lines(repo.root, [sha]) == {sha: {"b.py": ["1"]}}
 
 
 @pytest.mark.parametrize(
@@ -160,6 +176,23 @@ def test_a_revert_is_known_until_it_is_reverted(repo):
     assert git.read_reverts(repo.root, "HEAD") == {revert: again}
 
 
+def test_a_revert_older_than_one_that_no_longer_counts_still_counts(repo):
+    first, second = repo.commit("add a", a_py="1\n"), repo.commit("add b", b_py="1\n")
+    hashes = []
+    for undone in (first, second, "HEAD"):
+        repo.git("revert", "--no-edit", undone)
+        hashes.append(repo.git("rev-parse", "HEAD"))
+    old, undone, again = hashes
+    assert git.read_reverts(repo.root, "HEAD") == {undone: again, first: old}
+
+
+def test_a_short_hash_is_kept_as_written(repo):
+    repo.commit("start")
+    short = repo.commit("add", a_py="1\n")[:10]
+    revert = repo.commit(f"undo it\n\nThis reverts commit {short}.", a_py=None)
+    assert git.read_reverts(repo.root, "HEAD") == {short: revert}
+
+
 def test_reverting_a_merge_reverts_what_it_brought(repo):
     base = repo.commit("base", a_py="1\n")
     repo.git("checkout", "-q", "-b", "side")
@@ -200,10 +233,15 @@ def test_a_link_out_of_the_tree_a_loop_and_a_pipe_are_not_read(repo, tmp_path):
         "in.py": "a.py",
     }.items():
         (repo.root / name).symlink_to(target)
-    os.mkfifo(repo.root / "pipe")
+    pipe = repo.root / "pipe"
+    os.mkfifo(pipe)
+    writer = threading.Thread(target=pipe.write_text, args=("words",), daemon=True)
+    writer.start()  # it waits for someone to open the other end
     for path in ("out.txt", "folder/secret.txt", "loop", "pipe"):
         assert git.read_tree_file(repo.root, path) is None
     assert git.read_tree_file(repo.root, "in.py") == "inside\n"
+    assert pipe.read_text() == "words"  # nobody had
+    writer.join()
 
 
 def test_a_path_is_named_from_the_root(repo):
@@ -212,3 +250,4 @@ def test_a_path_is_named_from_the_root(repo):
     for name in ("src/a.py", "./src/a.py", "src/x/../a.py", repo.root / "src/a.py"):
         assert inside(repo.root, str(name)) == "src/a.py"
     assert inside(repo.root, "../other") == "" == inside(Path("/a"), "/b")
+    assert inside(repo.root, ".") == "" == inside(repo.root, str(repo.root))
