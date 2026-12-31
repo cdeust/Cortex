@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
 
+from mcp_server.handlers import recall_history
 from tests_py._history_repo import (
     DATE,
     FIX,
@@ -210,3 +213,21 @@ def test_the_ledger_may_be_read_again_while_the_server_runs(read):
     read.commit("fix: escape the user name in the title of the report", r_py="1\n")
     read.ingest()
     assert read.recall("escape the user name of the report")["facts"]
+
+
+def test_the_project_of_the_session_is_asked_when_none_is_named(read):
+    answer = asyncio.run(recall_history.handler({"task": TASK}))
+    assert answer == read.recall(TASK) and answer["facts"]
+    assert asyncio.run(recall_history.handler())["status"] == "invalid"
+
+
+def test_three_facts_are_shown_unless_another_number_is_asked(repo):
+    for number in range(5):
+        repo.commit(
+            f"fix: close the pool of the client {number}", src__client_py=f"{number}\n"
+        )
+    repo.ingest()
+    asked = {"files": [_FIXED]}
+    for more, count in ({}, 3), ({"limit": 1}, 1), ({"limit": 4}, 4):
+        shown = asyncio.run(recall_history.handler({**asked, **more}))["facts"]
+        assert len(shown) == count

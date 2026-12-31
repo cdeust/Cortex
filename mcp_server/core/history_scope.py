@@ -39,7 +39,7 @@ def is_test(path: str) -> bool:
 
 
 def _named(path: str, text: str) -> bool:
-    name = path.rsplit("/", 1)[-1]
+    name = path.rpartition("/")[2]
     stem = name.rsplit(".", 1)[0]
     return name in text or (
         len(stem) >= _MIN_STEM
@@ -87,7 +87,7 @@ def pick_anchors(
             and line not in common
         }
         best_first = sorted(kept, key=lambda line: (-_strength(line), len(line), line))
-        best = next(filter(is_clean, best_first), "")
+        best = next(filter(is_clean, best_first), None)
         if best:
             anchors.append(Anchor(path, best))
     return tuple(anchors[:_MAX_ANCHORS])

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from dataclasses import replace
 from pathlib import Path
@@ -14,6 +15,7 @@ from mcp_server.core.history_model import (
     Anchor,
     HistoryFact,
 )
+from mcp_server.handlers import ingest_history
 from scripts.secret_corpus import samples
 from tests_py._history_repo import (
     FIX,
@@ -73,9 +75,8 @@ def test_an_agents_fact_is_kept_only_in_the_words_of_its_source(repo, tmp_path):
     )
     result = repo.ingest(facts_path=written)
     assert (result["facts"], result["refused"]) == (1, 4)
-    (fact,) = repo.facts()
-    assert (fact.claim, fact.origin) == ("Retry the upload.", "agent-1")
-    assert fact.date == "2026-01-05T10:00:00Z"  # the commit's, not the agent's
+    # Everything as the agent wrote it, but the date: that one is the commit's.
+    assert repo.facts() == [_agent_fact(sha, date="2026-01-05T10:00:00Z")]
 
 
 def test_a_record_that_is_not_a_fact_is_refused_not_fatal(repo, tmp_path):
@@ -210,3 +211,10 @@ def test_a_dry_run_writes_nothing(repo):
     result = repo.ingest(dry_run=True)
     assert (result["ingested"], result["facts"]) == (False, 1)
     assert not repo.ledger().exists()
+
+
+def test_the_project_of_the_session_is_read_when_none_is_named(repo):
+    repo.with_fix()
+    result = asyncio.run(ingest_history.handler())
+    assert (result["ingested"], result["ledger"]) == (True, str(repo.ledger()))
+    assert len(repo.facts()) == 1

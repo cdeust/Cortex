@@ -71,7 +71,7 @@ def anchor_facts(history: History, facts: list[HistoryFact]) -> list[HistoryFact
     """Narrow each fact to its files and tie it to lines still in the tree."""
     alive = frozenset(history.files)
     facts = [replace(f, paths=scope_paths(f, alive)) for f in facts]
-    shas = sorted({f.source.partition(":")[2] for f in facts if _is_commit(f)})
+    shas = sorted({_sha(f) for f in facts if _is_commit(f)})
     added = git.added_lines(history.root, shas)
     needed = {
         path: history.files[path] for f in facts for path in f.paths if path in alive
@@ -90,13 +90,18 @@ def _is_commit(fact: HistoryFact) -> bool:
     return fact.source.startswith(f"{COMMIT}:")
 
 
+def _sha(fact: HistoryFact) -> str:
+    """The hash of a commit; the whole source of another event, no commit's hash."""
+    return fact.source.removeprefix(f"{COMMIT}:")
+
+
 def _anchors(
     fact: HistoryFact,
     added: dict[str, dict[str, list[str]]],
     current: dict[str, list[str]],
     common: frozenset[str],
 ) -> tuple[Anchor, ...]:
-    wrote = added.get(fact.source.partition(":")[2], {})
+    wrote = added.get(_sha(fact), {})
     return pick_anchors({p: wrote.get(p, []) for p in fact.paths}, current, common)
 
 

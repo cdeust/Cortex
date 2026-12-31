@@ -91,13 +91,12 @@ class HistoryChecker:
         return self._lines[path]
 
     def _replaced_by(self, source: str) -> str:
-        kind, _, ref = source.partition(":")
-        if kind != COMMIT:
+        if not source.startswith(f"{COMMIT}:"):
             return ""
         if self._reverts is None:
             self._reverts = self._git.read_reverts(self.root, "HEAD")
         for prefix, later in self._reverts.items():
-            if ref.startswith(prefix):
+            if source.startswith(f"{COMMIT}:{prefix}"):
                 return f"{COMMIT}:{later}"
         return ""
 

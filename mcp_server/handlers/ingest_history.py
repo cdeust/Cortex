@@ -102,8 +102,10 @@ def _admitted(content: str, events: Mapping[str, HistoryEvent]) -> HistoryFact |
     """
     try:
         fact = parse_fact(content)
-        event = events[fact.source] if fact else None
-        if not fact or not event or not fact_is_grounded(fact, event):
+        if fact is None:
+            return None
+        event = events[fact.source]
+        if not fact_is_grounded(fact, event):
             return None
         paths = tuple(path for path in fact.paths if path in event.paths)
         return replace(

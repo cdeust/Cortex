@@ -14,6 +14,7 @@ from mcp_server.core.history_check import (
     SOURCE_ONLY,
     SUPERSEDED,
     USABLE,
+    CheckResult,
     Observation,
     check_fact,
 )
@@ -37,25 +38,43 @@ _SEEN = Observation(
 )
 
 
+def _check(fact: HistoryFact = _FACT, **observed) -> tuple[str, str]:
+    found = check_fact(fact, replace(_SEEN, **observed))
+    return found.status, found.detail
+
+
 def _status(fact: HistoryFact = _FACT, **observed) -> str:
-    return check_fact(fact, replace(_SEEN, **observed)).status
+    return _check(fact, **observed)[0]
+
+
+_NOT_SAID = "the quoted words are not in commit:abc"
 
 
 @pytest.mark.parametrize(
-    ("observed", "status"),
+    ("observed", "status", "detail"),
     [
-        ({}, HOLDS),
-        ({"event": None}, BROKEN),
-        ({"event": replace(_EVENT, body="It works.")}, BROKEN),
-        ({"event": replace(_EVENT, body="It failed.")}, BROKEN),  # the reason is gone
-        ({"event": replace(_EVENT, ref="abd")}, BROKEN),
-        ({"replaced_by": "commit:def"}, SUPERSEDED),
-        ({"existing_paths": frozenset()}, GONE),
-        ({"file_lines": {"a.py": frozenset({"retry(4)"})}}, CHANGED),
+        ({}, HOLDS, "still in a.py: retry(3)"),
+        ({"event": None}, BROKEN, "commit:abc does not open"),
+        ({"event": replace(_EVENT, body="It works.")}, BROKEN, _NOT_SAID),
+        # The quote is there, the reason is gone.
+        ({"event": replace(_EVENT, body="It failed.")}, BROKEN, _NOT_SAID),
+        ({"event": replace(_EVENT, ref="abd")}, BROKEN, _NOT_SAID),
+        ({"replaced_by": "commit:def"}, SUPERSEDED, "replaced by commit:def"),
+        ({"existing_paths": frozenset()}, GONE, "no longer in the tree: a.py"),
+        ({"file_lines": {"a.py": {"retry(4)"}}}, CHANGED, "rewritten since: a.py"),
+        ({"file_lines": {}}, CHANGED, "rewritten since: a.py"),
     ],
 )
-def test_what_changed_names_the_status(observed, status):
-    assert _status(**observed) == status
+def test_what_changed_names_the_status_and_says_where(observed, status, detail):
+    assert _check(**observed) == (status, detail)
+
+
+def test_every_file_that_is_gone_is_named():
+    two = replace(_FACT, paths=("a.py", "b.py"))
+    assert _check(two, existing_paths=frozenset({"c.py"})) == (
+        GONE,
+        "no longer in the tree: a.py, b.py",
+    )
 
 
 def test_only_what_still_holds_may_be_shown():
@@ -63,7 +82,8 @@ def test_only_what_still_holds_may_be_shown():
 
 
 def test_no_line_to_look_at_is_said():
-    assert _status(replace(_FACT, anchors=())) == SOURCE_ONLY
+    said = (SOURCE_ONLY, "quote found in commit:abc")
+    assert _check(replace(_FACT, anchors=())) == said
     assert _status(replace(_FACT, anchors=(), paths=()), file_lines={}) == SOURCE_ONLY
 
 
@@ -73,7 +93,7 @@ def test_one_standing_line_or_file_of_several_is_enough():
         paths=("gone.py", "a.py"),
         anchors=(Anchor("gone.py", "x = old(1)"), Anchor("a.py", "retry(3)")),
     )
-    assert _status(two) == HOLDS
+    assert _check(two) == (HOLDS, "still in a.py: retry(3)")
 
 
 def test_a_document_must_still_say_it():
@@ -82,6 +102,6 @@ def test_a_document_must_still_say_it():
         DECISION, "keep", "We keep it.", was.source, "", paths=("adr.md",)
     )
     seen = Observation(was, was, frozenset({"adr.md"}))
-    assert check_fact(fact, seen).status == HOLDS
+    assert check_fact(fact, seen) == CheckResult(HOLDS, "still in adr.md")
     now = replace(seen, today=replace(was, body="We drop it."))
-    assert check_fact(fact, now).status == CHANGED
+    assert check_fact(fact, now) == CheckResult(CHANGED, "rewritten since: adr.md")

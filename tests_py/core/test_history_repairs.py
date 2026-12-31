@@ -38,6 +38,12 @@ def test_one_repair_is_an_accident_and_a_feature_is_none():
     assert _listed(_event("1", _FIX, "a.py"), _event("2", "add x", "a.py")) == []
 
 
+def test_other_work_between_two_repairs_hides_neither():
+    fixes = [_event(ref, _FIX, "a.py") for ref in ("3", "1")]
+    between = _event("2", "add x", "a.py")
+    assert _listed(fixes[0], between, fixes[1]) == [("a.py", ["3", "1"])]
+
+
 def test_a_ticket_a_dead_file_and_a_test_are_not_counted():
     twice = [_event(str(n), _FIX, "gone.py", "tests/a.py") for n in (1, 2)]
     tickets = [_event(str(n), _FIX, "a.py", kind=ISSUE) for n in (3, 4)]

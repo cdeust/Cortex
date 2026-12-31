@@ -61,5 +61,6 @@ def co_changes(
         if count >= MIN_SUPPORT and rule.confidence >= MIN_CONFIDENCE:
             rules.setdefault(path, []).append(rule)
     for found in rules.values():
-        found.sort(key=lambda r: (-r.confidence, -r.count, r.other))
+        # The rules of one file share their total: by count is by confidence.
+        found.sort(key=lambda r: (-r.count, r.other))
     return rules
