@@ -172,6 +172,14 @@ def test_a_session_still_in_use_is_not_an_old_one(repo, session):
     assert session.prompt(TASK) == ""  # it was shown in this session
 
 
+def test_a_prompt_without_text_is_no_task(repo, session):
+    repo.ingest()
+    event = {**session.common, "hook_event_name": "UserPromptSubmit"}
+    assert hook.process_event(event) == ""
+    kept = json.loads(_STATE.read_text(encoding="utf-8"))
+    assert kept[session.common["session_id"]]["task"] == ""
+
+
 def test_a_damaged_state_is_an_empty_one(repo, session):
     repo.ingest()
     session.prompt(TASK)

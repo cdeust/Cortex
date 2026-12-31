@@ -141,14 +141,14 @@ def process_event(event: dict[str, Any]) -> str:
     read = read_ledger(ledger_dir(root))
     if read is None:
         return ""
-    state = SessionState(str(event.get("session_id") or ""))
-    path = ""
-    if event.get("hook_event_name") == "UserPromptSubmit":
+    state = SessionState(str(event.get("session_id")))
+    prompted = event.get("hook_event_name") == "UserPromptSubmit"
+    path = "" if prompted else _opened(event, root)
+    if prompted:
         state.task = str(event.get("prompt") or "")[:_TASK_CHARS]
+    elif not path or path in state.files:
+        return ""
     else:
-        path = _opened(event, root)
-        if not path or path in state.files:
-            return ""
         state.files.append(path)
     text = answer(root, open_ledger(*read), state, path)
     state.save()
