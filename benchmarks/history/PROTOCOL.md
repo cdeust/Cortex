@@ -320,3 +320,13 @@ was mined.
       by side. The release is of 2026-11-11: its tools and their descriptions are later than
       the cut, its memories are not. The memories were stored minutes before the runs, not in
       June. With 15 tasks only a large difference can be seen.
+20. 2026-12-31, after 17 of the 30 runs of point 19 and before the last 13, no comparison made:
+    the author ran test suites on the same machine during the first repeat (22:49 to 23:07
+    UTC). Two runs, `cortex-70e3f328` and `cortex-36b6164b`, found the product's server not yet
+    connected twice in a row while those suites ran, and are counted as not solved. Hooks were
+    also cancelled, 0 to 6 per run, but this goes on when nothing else runs.
+    - The primary result stays that of point 19, with the two failures as they are.
+    - The first repeat, all 15 tasks, is played again once with nothing else running, whatever
+      the result of the 30, and is given beside it: the primary difference with this repeat in
+      place of the first. It decides nothing alone; if the two differ in sign, neither is
+      given as a finding.
