@@ -11,9 +11,12 @@ has a folder ``methodology/history/<project>/`` with three files:
 - ``manifest.json``: what was read, up to which commit, the counts, and the
   names of the files above that belong to this reading.
 
+A file is named after its content: the same history gives the same bytes, and a
+reading that was interrupted cannot be mistaken for another.
+
 Records are split over files because redaction takes more than twice the time
-on twice the text: measured 2026-12-31 on 3 848 events, one file of 6 MB did
-not finish in 100 s.
+on twice the text: the 3 066 facts of this repository (4 MB) took 49 s in one
+file and 11 s by hundreds, measured 2026-12-31 on 4 cores.
 
 A ledger is plain files: a team copies one folder to every workstation, and
 deleting the folder forgets the history. Every write is redacted
@@ -23,9 +26,8 @@ source: ADR-1148"""
 
 from __future__ import annotations
 
+import hashlib
 import json
-import shutil
-import uuid
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -37,7 +39,8 @@ from mcp_server.shared.project_ids import cwd_to_project_id
 HISTORY_DIR = METHODOLOGY_DIR / "history"
 _MANIFEST = "manifest.json"
 _KINDS = ("facts", "tickets")
-_PER_FILE = 100  # source: ADR-1148 — keeps one redaction pass under 200 kB
+# source: ADR-1148 — records per file; the same facts gave files of 171 kB at most
+_PER_FILE = 100
 
 
 def ledger_dir(root: Path) -> Path:
@@ -48,10 +51,24 @@ def ledger_dir(root: Path) -> Path:
     return HISTORY_DIR / project
 
 
-def _write_part(folder: Path, name: str, records: list[Any]) -> str:
-    lines = (json.dumps(record, ensure_ascii=False) + "\n" for record in records)
-    gated_files.write_text(folder / name, "".join(lines))
-    return name
+def _write_parts(folder: Path, kind: str, lines: list[str]) -> tuple[list[str], int]:
+    """The names of the files written, and how many records were left out.
+
+    The gate can find a secret's shape in the quotes and escapes of a record's
+    JSON although its texts hold none. What it then writes is not the record any
+    more, nor always JSON: such a record is searched for by halves and left out.
+    """
+    text = "".join(lines)
+    name = f"{kind}-{hashlib.sha256(text.encode()).hexdigest()[:16]}.jsonl"
+    if gated_files.write_text(folder / name, text) == text.encode():
+        return [name], 0
+    (folder / name).unlink()
+    if len(lines) == 1:
+        return [], 1
+    half = len(lines) // 2
+    first, less = _write_parts(folder, kind, lines[:half])
+    second, fewer = _write_parts(folder, kind, lines[half:])
+    return first + second, less + fewer
 
 
 def write_ledger(
@@ -59,24 +76,26 @@ def write_ledger(
     facts: Iterable[str],
     tickets: Iterable[dict[str, Any]],
     manifest: dict[str, Any],
-) -> None:
-    """Replace the ledger. Until the manifest is written the old one stands."""
-    reading = uuid.uuid4().hex[:8]
+) -> dict[str, int]:
+    """Replace the ledger; how many records of each kind the gate kept out.
+
+    Until the manifest is written the old ledger stands."""
     records = {"facts": [{"content": f} for f in facts], "tickets": list(tickets)}
-    files = {
-        kind: [
-            _write_part(
-                folder, f"{kind}-{reading}-{at}.jsonl", rows[at : at + _PER_FILE]
-            )
-            for at in range(0, len(rows), _PER_FILE)
-        ]
-        for kind, rows in records.items()
-    }
-    gated_files.write_json(folder / _MANIFEST, {**manifest, "files": files})
+    files: dict[str, list[str]] = {kind: [] for kind in records}
+    left_out = dict.fromkeys(records, 0)
+    for kind, rows in records.items():
+        lines = [json.dumps(row, ensure_ascii=False) + "\n" for row in rows]
+        for at in range(0, len(lines), _PER_FILE):
+            names, less = _write_parts(folder, kind, lines[at : at + _PER_FILE])
+            files[kind] += names
+            left_out[kind] += less
+    manifest = {**manifest, "left_out": left_out, "files": files}
+    gated_files.write_json(folder / _MANIFEST, manifest)
     current = {name for names in files.values() for name in names}
     for stale in folder.glob("*.jsonl"):
         if stale.name not in current:
             stale.unlink()
+    return left_out
 
 
 def _read_lines(path: Path) -> list[dict[str, Any]]:
@@ -84,9 +103,12 @@ def _read_lines(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in text.split("\n") if line.strip()]
 
 
-def read_facts(path: Path) -> list[str]:
-    """Fact texts of a file an agent wrote (``scripts/history_distill.py``)."""
-    return [record["content"] for record in _read_lines(path)]
+def read_facts(path: Path) -> dict[str, list[str]]:
+    """Fact texts per event of a file ``scripts/history_distill.py`` wrote.
+
+    An event the agent read and found nothing in is there with no fact.
+    """
+    return {record["source"]: record["facts"] for record in _read_lines(path)}
 
 
 def read_ledger(
@@ -106,11 +128,3 @@ def read_ledger(
 def ledger_stamp(folder: Path) -> int:
     """Changes when the ledger is rewritten: a cache key."""
     return (folder / _MANIFEST).stat().st_mtime_ns
-
-
-def forget_ledger(folder: Path) -> bool:
-    """Delete the project's history facts; False when there was none."""
-    if not folder.is_dir():
-        return False
-    shutil.rmtree(folder)
-    return True

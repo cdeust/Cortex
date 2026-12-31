@@ -5,9 +5,10 @@ source: ADR-1148"""
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 
 from mcp_server.core.history_model import Anchor, HistoryFact, squash
+from mcp_server.core.history_text import is_clean
 
 _TEST = re.compile(r"(?:^|/)(?:tests?|tests_\w+|testing|spec)/|(?:^|/)test_|_test\.")
 # Shorter stems ("db", "api") are ordinary words. source: ADR-1148
@@ -24,7 +25,7 @@ _IDENTIFIER = re.compile(r"[A-Za-z_]\w{3,}")
 _MAX_PATHS = 8
 # source: ADR-1148 — one line in each of three files is enough to see a rewrite
 _MAX_ANCHORS = 3
-# source: ADR-1148 — a line with fewer identifiers (`return None`) is anywhere
+# source: ADR-1148 — a line with fewer identifiers (`return x`) is anywhere
 _MIN_IDENTIFIERS = 2
 
 
@@ -66,18 +67,27 @@ def _strength(line: str) -> int:
 
 
 def pick_anchors(
-    written: Mapping[str, Sequence[str]], current: Mapping[str, Sequence[str]]
+    written: Mapping[str, Sequence[str]],
+    current: Mapping[str, Sequence[str]],
+    common: Collection[str] = (),
 ) -> tuple[Anchor, ...]:
-    """The most telling line per file, written by the source and still there once."""
+    """The most telling line per file, written by the source and still there once.
+
+    ``common`` holds the lines found in several files: they tie a fact to nothing.
+    A line with an address or a secret in it is never one.
+    """
     anchors = []
     for path, lines in written.items():
         now = list(current.get(path, ()))
         kept = {
             line
             for line in map(squash, lines)
-            if _strength(line) >= _MIN_IDENTIFIERS and now.count(line) == 1
+            if _strength(line) >= _MIN_IDENTIFIERS
+            and now.count(line) == 1
+            and line not in common
         }
-        if kept:
-            best = min(kept, key=lambda line: (-_strength(line), len(line), line))
+        best_first = sorted(kept, key=lambda line: (-_strength(line), len(line), line))
+        best = next(filter(is_clean, best_first), "")
+        if best:
             anchors.append(Anchor(path, best))
     return tuple(anchors[:_MAX_ANCHORS])

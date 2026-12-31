@@ -4,18 +4,20 @@ description: "MCP tool catalogue (tiers, purpose, target latency) + slash comman
 
 # MCP Tools
 
-57 standalone tools register unconditionally; 3 more register only when an
-upstream MCP server is configured (60 total with both present).
+59 standalone tools register unconditionally; 3 more register only when an
+upstream MCP server is configured (62 total with both present).
 
 ```
-# source: tests_py/test_main.py::test_standalone_baseline_is_57_tools
+# source: tests_py/test_main.py::test_standalone_baseline_is_59_tools
 #   verified 2026-07-12 by a live DB-less `tools/list` stdio round-trip
 #   against `bare-container-contract` + `wiki_migrate`, commit 4be298a3;
 #   bumped to 51 by `check_setup` (issue #115), to 52 by `ingest_document`
 #   (offline .docx / Confluence export ingest, issue #192), to 54 by
 #   `wiki_get_draft` + `wiki_refine_draft` (Path B, ADR-1066, issue #579),
 #   to 57 by `predict` + `resolve_prediction` + `calibration` (prediction
-#   records and their Brier score, ADR-1076, issue #597).
+#   records and their Brier score, ADR-1076, issue #597), to 59 by
+#   `ingest_history` + `recall_history` (sourced facts of a repository's
+#   history, ADR-1148).
 ```
 
 ## Tier 1 — Core Memory & Profiling (22 tools)
@@ -72,7 +74,7 @@ Omitting `project_root` retains the global wiki scope.
 | `recall_skills` | Recall learned procedural skills by situation | <200ms |
 | `why` | Resolve ⟦rcpt:id⟧ injection receipts into presence-in-context evidence (blame path, decision 4255039) | <100ms |
 
-## Tier 3 — Automation & Intelligence (16 tools)
+## Tier 3 — Automation & Intelligence (18 tools)
 
 | Tool | Purpose | Target Latency |
 |---|---|---|
@@ -90,8 +92,26 @@ Omitting `project_root` retains the global wiki scope.
 | `resolve_prediction` | Settle an open prediction against an observation, naming the evidence that decided it | <50ms |
 | `calibration` | Brier score and reliability bands over the resolved predictions | <100ms |
 | `ingest_findings` | Ingest an ai-architect findings run off disk: a verified finding becomes a wiki page with receipt memos, a non-verified one a low-confidence hypothesis memory (ADR-0410) | varies |
+| `ingest_history` | Read a repository's whole Git history, its decision records and a local ticket export into decisions, pitfalls and reasons, each with the exact words of its source (ADR-1148). Local clone only: no network, no model | varies |
+| `recall_history` | The facts of that history that apply to a task or to files, each checked again before it is returned; also the files that usually change together (ADR-1148) | <200ms, more on the first call, which loads the project's facts |
 | `lesson_promotion` | Promote recurring lessons out of episodic memory (M-D6) | <500ms |
 | `get_grooming_health` | Grooming backlog counts and staleness ages per judgment-level kind (INC G-4) | ~1s |
+
+### A repository's history
+
+1. Optional, for the tickets:
+   `python scripts/export_history_tickets.py <owner>/<repo> --out <folder>`
+   saves the issues, pull requests and comments with your own `gh` login.
+2. Optional, for facts a model reads instead of the rules:
+   `python scripts/history_distill.py <clone> --out facts.jsonl [--tickets <folder>]`
+   sends the history to your own `claude` command
+   ([PRIVACY.md](../PRIVACY.md#what-leaves-your-machine)).
+3. `ingest_history` with `directory`, and `tickets_path` / `facts_path` when you
+   made them. Running it again replaces the project's facts.
+4. `recall_history` with `task`, `files` or both, before changing code.
+
+The facts are files in `~/.claude/methodology/history/<project-id>/`. To forget a
+project's history, delete its folder.
 
 ## Tier 4 — Wiki (12 tools)
 
@@ -113,9 +133,9 @@ Omitting `project_root` retains the global wiki scope.
 ## Upstream-integration tools (3, conditionally registered)
 
 These register only when their upstream MCP server is configured, bringing
-the total to 60: `ingest_codebase` + `change_impact` (ai-architect-mcp-codebase)
+the total to 62: `ingest_codebase` + `change_impact` (ai-architect-mcp-codebase)
 and `ingest_prd` (ai-architect-mcp-spec). With no upstream present, exactly the
-**57 standalone tools** above register. Driving the ai-architect pipeline
+**59 standalone tools** above register. Driving the ai-architect pipeline
 end-to-end (formerly `run_pipeline`) is **not** part of this server — it
 lives in the ai-architect-mcp-codebase MCP.
 

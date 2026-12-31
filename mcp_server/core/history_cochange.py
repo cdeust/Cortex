@@ -6,7 +6,8 @@ is the latest such commit and whose check is the count itself.
 
 source: Zimmermann, Weissgerber, Diehl, Zeller, "Mining Version Histories to
 Guide Software Changes", IEEE TSE 31(6), 2005 (support and confidence of a
-co-change rule, large commits left out); ADR-1148"""
+co-change rule, large commits left out); ADR-1148. Their entities are functions
+and variables as well as files; ours are files only."""
 
 from __future__ import annotations
 
@@ -15,14 +16,12 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from itertools import permutations
 
-# source: Zimmermann et al. 2005, section 4: transactions with more than 30
-# entities are left out, since merges and mass edits tie everything together
+# source: Zimmermann et al. 2005: changes of more than 30 entities are ignored
 MAX_FILES = 30
-# source: ADR-1148 — below three joint commits a pair is a coincidence that one
-# more commit undoes
+# source: ADR-1148 — the support of the example in Zimmermann et al. 2005
 MIN_SUPPORT = 3
-# source: Zimmermann et al. 2005, section 6: confidence 0.5 for the setting
-# that warns only when more of the history agrees than disagrees
+# source: ADR-1148 — the confidence of the same example. Their warnings use 0.9;
+# ours only point at files to look at.
 MIN_CONFIDENCE = 0.5
 
 

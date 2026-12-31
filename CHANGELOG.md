@@ -16,6 +16,22 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- History of a repository (ADR-1148), two tools: `ingest_history` reads every commit of
+  the local clone, its decision and incident documents and, from a local export, its
+  issues and pull requests into decisions, pitfalls and reasons, each with the exact words
+  of its source; a reason nobody wrote down is stored as unknown. `recall_history`
+  returns the facts that apply to a task or to files, after checking each one again: the
+  source opens and holds the words, the files exist, nothing reverted it. It returns
+  nothing when nothing applies. Neither uses the network or a model. Standalone tools go
+  from 57 to 59 (62 with the upstream integrations).
+- `scripts/export_history_tickets.py <owner>/<repo> --out <folder>`: saves a GitHub
+  repository's issues, pull requests and comments with the user's own `gh` login, for
+  `ingest_history`'s `tickets_path`. A page GitHub refuses leaves no folder; comments a
+  ticket announces and GitHub did not return are named and the script ends with status 1.
+- History facts are in the backup resource table (`methodology/history/`), so a snapshot
+  and its restore carry them. The manifest format is now version 2; version 1 is refused
+  (no tool writes backups yet). `PRIVACY.md` says what the facts hold, what is removed
+  from them, and which folder to delete.
 - A hard `forget` of a cited memory leaves each page that cited it `pending` until the
   page is rewritten (issue #715, acceptance criterion 1). The erasure deletes the
   memory's `wiki.citations` rows (ADR-1111), so the page's source trace no longer named

@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from dataclasses import asdict, dataclass
 
 DECISION = "decision"
@@ -33,12 +34,16 @@ EVENT_KINDS = (COMMIT, PULL_REQUEST, ISSUE, DOCUMENT)
 UNKNOWN_REASON = "reason unknown"
 
 _SPACES = re.compile(r"\s+")
+# A word with what joins its parts: `can't`, `non-blocking`, `3.11`, `a_b.py`.
+_WORD = re.compile(r"\w+(?:['’.-]\w+)*")
 _HEADER = "history-fact/1"
 
 
 def squash(text: str) -> str:
-    """Collapse whitespace: a quote is compared on words, not on line wraps."""
-    return _SPACES.sub(" ", text or "").strip()
+    """Collapse whitespace: a quote is compared on words, not on line wraps.
+
+    An accent has one spelling here (Unicode form C), whoever typed it."""
+    return _SPACES.sub(" ", unicodedata.normalize("NFC", text or "")).strip()
 
 
 @dataclass(frozen=True)
@@ -98,6 +103,9 @@ class HistoryFact:
             raise ValueError(f"unknown fact kind: {self.kind!r}")
         if not squash(self.claim) or not squash(self.quote):
             raise ValueError("a fact needs a claim and a verbatim quote")
+        # Half of a surrogate pair, which JSON allows, cannot be written: refused
+        # here (``UnicodeEncodeError`` is a ``ValueError``), not when storing.
+        f"{self.claim}{self.when}".encode()
         kind, _, ref = self.source.partition(":")
         if kind not in EVENT_KINDS or not ref:
             raise ValueError(f"unknown source: {self.source!r}")
@@ -108,9 +116,19 @@ class HistoryFact:
 
 
 def quoted_in(quote: str, text: str) -> bool:
-    """True when ``quote`` is in ``text`` word for word, line wraps apart."""
-    words = squash(quote)
-    return bool(words) and words in squash(text)
+    """True when ``quote`` is a run of whole words of ``text``, line wraps apart.
+
+    A quote cut inside a word is refused: `can` is not a quote of `can't`, nor
+    `blocking` one of `non-blocking`.
+    """
+    words, held = squash(quote), squash(text)
+    if not words or words not in held:
+        return False
+    cut = [word.span() for word in _WORD.finditer(held)]
+    starts = [m.start() for m in re.finditer(f"(?={re.escape(words)})", held)]
+    return any(
+        not any(a < at < b or a < at + len(words) < b for a, b in cut) for at in starts
+    )
 
 
 def fact_is_grounded(fact: HistoryFact, event: HistoryEvent) -> bool:

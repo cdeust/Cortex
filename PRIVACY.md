@@ -1,6 +1,6 @@
 # Privacy Policy — Cortex (hypermnesia-mcp)
 
-_Last updated: 2026-10-27_
+_Last updated: 2026-12-31_
 
 Cortex is a **local-first** memory server for Claude. It is designed so that your
 data stays on your machine. This policy describes exactly what data Cortex
@@ -59,6 +59,25 @@ To build and retrieve memory, Cortex reads and processes:
   redaction gate below removes credentials, not personal data, so names, e-mail addresses or health
   information in a captured response are stored as they are.
 
+- **A repository's history, only when `ingest_history` is called** (ADR-1148).
+  It reads the local clone with `git`: the message, date, file names and added
+  lines of every commit but the merges, the project's decision, design and
+  incident documents, and, if you give it one, a folder of exported tickets
+  (issues, pull requests, their comments). It keeps, for that project:
+  - *facts*: a decision, a pitfall or a reason, with a short quote of the commit,
+    ticket or document it comes from, that source's identifier and date, the
+    files concerned, and up to three lines of your code that tie it to them;
+  - *the tickets a fact quotes*: title, labels, text and comments, so that the
+    quote can be checked without a network. Tickets no fact quotes are not kept;
+  - a manifest: the commit read, counts, and which files change together.
+
+  Who wrote a commit, a ticket or a comment is not kept. Trailer lines that name
+  people or sessions (`Co-Authored-By:`, `Signed-off-by:`, `Reviewed-by:` and
+  similar), e-mail addresses and HTML comments are removed from the texts, and
+  comments written by bots are left out. The redaction gate below removes
+  credentials. Names and `@mentions` written inside a sentence stay, and the
+  lines of code are kept as they are, apart from that gate.
+
 Cortex does **not** ask for, collect, or process passwords, payment data, or
 credentials. Credentials that reach Cortex anyway (a token in a tool output, a
 transcript, a memory you write) are replaced by `[REDACTED:<rule>]` before
@@ -69,7 +88,7 @@ private keys, keyword-anchored API keys and about 200 more shapes) plus URL
 passwords and `password=` assignments. A secret that matches no rule (a bare
 random string with no `key=` context, an encoded value) is not caught, and rows
 written before this gate existed are not rewritten. Email addresses and other
-personal data are not redacted.
+personal data are not redacted, except in the history texts above.
 
 ## Where your data is stored
 
@@ -111,9 +130,14 @@ personal data are not redacted.
   detected and kept across plugin updates. Apart from its own server above,
   Cortex never provisions or connects to any database you did not configure.
 
+- **History facts (every backend):** plain files in
+  `~/.claude/methodology/history/<project-id>/`, one folder per clone, named after
+  the clone's path. They are not memories: they are in no database, `recall` does
+  not return them, and consolidation does not touch them.
+
 Only your account can read it (ADR-1112). On macOS and Linux the database
-(with its `-wal` and `-shm` files), logs, telemetry, wiki pages, artifacts and
-profiles under `~/.claude/methodology`, the capture worker's directory,
+(with its `-wal` and `-shm` files), logs, telemetry, wiki pages, artifacts,
+history facts and profiles under `~/.claude/methodology`, the capture worker's directory,
 `~/.claude/brain-index.json` and Cortex's cache directory (`~/.cache/cortex`;
 inside the relocated root when `CORTEX_CLAUDE_DIR` is set) are created with mode `0600`
 in `0700` directories; an install made by an earlier version is tightened the
@@ -215,6 +239,20 @@ The only outbound network activity is:
    never memory content) to the OTLP collector endpoint you configured.
    Requires the optional `[otel]` install extra. Absent this env var, nothing
    changes: the local JSONL sink remains the only telemetry sink.
+6. **Two scripts for a repository's history, only when you run them.**
+   `ingest_history` and `recall_history` themselves use no network: git runs on
+   the clone and is told not to fetch. What `recall_history` returns goes to the
+   agent that called it, as with `recall`.
+   - `scripts/history_distill.py` sends the history to a model through **your
+     own** `claude` command, under your account: the cleaned texts above, the
+     file names, and an excerpt of the lines each commit added. E-mail addresses
+     are not removed from those lines; credentials are, by the redaction gate.
+     It writes the facts file you name and, beside it, a `.cache` folder with the
+     model's answers, both with your usual file permissions.
+   - `scripts/export_history_tickets.py` downloads the issues, pull requests and
+     comments of the GitHub repository you name, through your own `gh` command.
+     It only reads. The folder you name holds them as GitHub returned them,
+     authors included, readable by your account only.
 
 ## Data sharing
 
@@ -223,7 +261,8 @@ no third-party trackers, advertising SDKs, or analytics services in the server.
 
 ## Data retention
 
-Data persists in your local store until you delete it. Cortex applies a local
+Data persists in your local store until you delete it. History facts are replaced
+when `ingest_history` reads the same clone again, and never expire. Cortex applies a local
 thermodynamic decay/consolidation process that compresses or prunes low-value
 memories over time; this is a local maintenance operation, not a transfer.
 
@@ -286,6 +325,10 @@ memories over time; this is a local maintenance operation, not a transfer.
 - Delete `~/.claude/methodology/memory.db` — remove all SQLite-stored data.
 - Delete `~/.claude/methodology/artifacts/` — remove all raw-output artifacts,
   including any left by soft deletes or still shared between memories.
+- Delete `~/.claude/methodology/history/<project-id>/` — remove one project's
+  history facts and quoted tickets; delete `~/.claude/methodology/history/` to
+  remove them all. `forget` does not reach them. A ticket export, a facts file and
+  its `.cache` folder are where you asked for them: delete them yourself.
 - For PostgreSQL, manage retention directly in your database.
 
 ### Exact duplicate consolidation

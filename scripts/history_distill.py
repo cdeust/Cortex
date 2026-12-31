@@ -30,15 +30,19 @@ if str(ROOT) not in sys.path:
 
 from mcp_server.core.history_distill import batches, build_prompt, read_answer  # noqa: E402 — sys.path is set above
 from mcp_server.core.history_model import COMMIT, HistoryEvent, render_fact  # noqa: E402 — sys.path is set above
+from mcp_server.core.history_text import cleaned  # noqa: E402 — sys.path is set above
 from mcp_server.handlers.history_reading import anchor_facts, read_history  # noqa: E402 — sys.path is set above
 from mcp_server.infrastructure import history_git as git  # noqa: E402 — sys.path is set above
 from mcp_server.infrastructure.history_tickets import read_tickets  # noqa: E402 — sys.path is set above
-from mcp_server.shared.redaction_gate import redact_text  # noqa: E402 — sys.path is set above
 
-# source: ADR-1148 — about 12 000 tokens of events per call: long enough to
-# share the fixed prompt, short enough that every event is read
+# source: ADR-1148 — characters of events per call: long enough to share the
+# fixed prompt, short enough that every event is read
 _BATCH_CHARS = 48_000
 _TIMEOUT_S = 900  # source: operational cap on one call; ADR-1148
+# source: ADR-1148 — start of a patch that is cleaned: ten times what the prompt
+# shows, so that no secret is cut in two where it shows. Not the whole patch: one
+# of 2 MB takes 14 s to redact, measured 2026-12-31 on 4 cores
+_DIFF_CHARS = 18_000
 
 
 def ask_claude(prompt: str, model: str) -> dict:
@@ -60,13 +64,13 @@ def ask_claude(prompt: str, model: str) -> dict:
 def _diffs(root: Path, events: list[HistoryEvent]) -> dict[str, str]:
     shas = [event.ref for event in events if event.kind == COMMIT]
     return {
-        f"{COMMIT}:{sha}": redact_text(
+        f"{COMMIT}:{sha}": cleaned(
             "\n".join(
                 f"{path}: + {line.strip()}"
                 for path, lines in files.items()
                 for line in lines
                 if line.strip()
-            )
+            )[:_DIFF_CHARS]
         )
         for sha, files in git.added_lines(root, shas).items()
     }
@@ -82,12 +86,15 @@ def _distill_batch(
         return json.loads(kept.read_text(encoding="utf-8"))
     answer = ask_claude(prompt, model)
     record = {"answer": answer["result"], "cost_usd": answer["total_cost_usd"]}
-    kept.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    # Whole or absent: half an answer would stop every later run.
+    part = kept.with_suffix(".part")
+    part.write_text(json.dumps(record, ensure_ascii=False), encoding="utf-8")
+    part.replace(kept)
     return record
 
 
 def distill(root: Path, rev: str, tickets: list, model: str, cache: Path, jobs: int):
-    """Facts of the whole history, tied to the tree of ``rev``, and the run's count."""
+    """Facts per event read, tied to the tree of ``rev``, and the run's count."""
     history = read_history(root, rev, tickets)
     groups = batches(history.events.values(), _BATCH_CHARS)
     cache.mkdir(parents=True, exist_ok=True)
@@ -95,13 +102,14 @@ def distill(root: Path, rev: str, tickets: list, model: str, cache: Path, jobs: 
         answers = list(
             pool.map(lambda group: _distill_batch(root, group, model, cache), groups)
         )
-    facts, refused, unread = [], [], 0
+    facts, refused, unread, sources = [], [], 0, []
     for group, record in zip(groups, answers, strict=True):
         try:
             read = read_answer(record["answer"], group, model)
         except ValueError:
             unread += 1
             continue
+        sources += [event.source for event in group]
         facts += read.facts
         refused += read.refused
     stats = {
@@ -109,7 +117,10 @@ def distill(root: Path, rev: str, tickets: list, model: str, cache: Path, jobs: 
         "refused": len(refused), "unread_batches": unread,
         "cost_usd": round(sum(record["cost_usd"] for record in answers), 4),
     }  # fmt: skip
-    return anchor_facts(history, facts), stats
+    by_event: dict[str, list[str]] = {source: [] for source in sources}
+    for fact in anchor_facts(history, facts):
+        by_event[fact.source].append(render_fact(fact))
+    return by_event, stats
 
 
 def main() -> int:
@@ -129,11 +140,17 @@ def main() -> int:
     tickets = read_tickets(args.tickets, args.before) if args.tickets else []
     cache = args.out.with_suffix(".cache")
     facts, stats = distill(root, rev, tickets, args.model, cache, args.jobs)
-    lines = [json.dumps({"content": render_fact(f)}, ensure_ascii=False) for f in facts]
+    lines = [
+        json.dumps({"source": source, "facts": found}, ensure_ascii=False)
+        for source, found in facts.items()
+    ]
     args.out.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(json.dumps(stats))
     return 0
 
 
 if __name__ == "__main__":
+    from mcp_server.hooks.wiring import wire_composition_root  # noqa: PLC0415 — source: issue #560
+
+    wire_composition_root()
     raise SystemExit(main())

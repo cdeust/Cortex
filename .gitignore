@@ -83,6 +83,7 @@ traces/
 # reviewing PR #600).
 /.Codex/
 tasks/
+!benchmarks/history/tasks/
 benchmarks/snapshots/
 .memsearch/
 

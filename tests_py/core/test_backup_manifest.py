@@ -47,6 +47,7 @@ def test_sqlite_table_is_the_audit_class_a_set():
             False,
         ),
         ("session_log", "methodology/session-log.json", "file", False, False),
+        ("history", "methodology/history", "dir", False, False),
         ("capture_spool", ".capture-worker/spool", "dir", False, False),
     ]
 
@@ -66,12 +67,12 @@ def test_managed_table_carries_cluster_and_secret_password_not_sqlite_file():
         True,
         True,
     )
-    assert len(specs) == 12
+    assert len(specs) == 13
 
 
 def test_user_postgresql_table_has_no_store_entry_and_nothing_required():
     specs = bm.resources_for("postgresql")
-    assert len(specs) == 10
+    assert len(specs) == 11
     assert not any(s.required for s in specs)
     assert not {"sqlite_store", "managed_cluster", "managed_password"} & {
         s.name for s in specs
@@ -105,7 +106,7 @@ def test_build_writes_format_version_backend_and_every_entry_in_table_order():
         "2026-11-10T03:00:00+00:00",
     )
     assert manifest["format"] == "cortex-backup-manifest"
-    assert manifest["version"] == 1
+    assert manifest["version"] == 2
     assert manifest["created_at"] == "2026-11-10T03:00:00+00:00"
     assert manifest["backend"] == "sqlite"
     assert [e["name"] for e in manifest["entries"]] == [

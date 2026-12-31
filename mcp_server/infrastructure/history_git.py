@@ -1,9 +1,11 @@
 """Read a repository's history with git, and only with git.
 
-Every call runs on the local clone, with no configuration but the
-repository's own, and never fetches: what the clone does not hold does not
-exist for the reader. ``rev`` bounds everything that is read, so a history cut
-at a date is read by passing the last commit before that date.
+Every call runs on the local clone and never fetches: what the clone does not
+hold does not exist for the reader. The user's git configuration is not read,
+and the repository's own may not change the shape of an answer (``_PLAIN``).
+``rev`` bounds everything that is read, so a history cut at a date is read by
+passing the last commit before that date. Dates are UTC, written as GitHub
+writes them, so that two of them compare as text.
 
 source: ADR-1148"""
 
@@ -14,28 +16,42 @@ import re
 import subprocess
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 
-# source: git-log(1), pretty formats — %x1e and %x1f are the ASCII record and
-# unit separators, which no commit message holds
-_RECORD, _UNIT = "\x1e", "\x1f"
-_LOG_FORMAT = "--format=%x1e%H%x1f%cI%x1f%B%x1f"
-_REVERTS = re.compile(r"This reverts commit ([0-9a-f]{7,40})")
+# source: git-log(1), pretty formats and -z. A message or a path can hold any
+# byte but NUL, so only NUL can separate records that a message cannot forge:
+# three in a row stand between two commits and nowhere else ("=" keeps an empty
+# message from making a third).
+_BETWEEN = "\0\0\0"
+_LOG_FORMAT = ("-z", "--format=%x00%x00%H%x00%cd%x00=%B%x00")
+_DATES = "--date=format-local:%Y-%m-%dT%H:%M:%SZ"
+_REVERTS = re.compile(r"This reverts commit ([0-9a-f]{7,64})(, reversing)?")
+_HUNK = re.compile(r"@@ -\d+(?:,(\d+))? \+\d+(?:,(\d+))? @@")
 _HEX = re.compile(r"[0-9a-f]{7,64}")
-# source: ADR-1148 — one git call on a ten-year history; the longest measured,
-# `git log --name-only` on 2 066 commits, took under two seconds
+# source: ADR-1148 — operational cap; `git log --name-only` on the 18 591 commits
+# of sqlalchemy took 46 s, measured 2026-12-31 on 4 cores
 _TIMEOUT_S = 600
 
+# What a repository's own configuration could change in the answers read here
+# (git-config(1), sections core, diff, i18n and log).
+_PLAIN = [
+    "-c", "core.quotePath=false", "-c", "diff.mnemonicPrefix=false",
+    "-c", "diff.noprefix=false", "-c", "diff.relative=false",
+    "-c", "i18n.logOutputEncoding=UTF-8", "-c", "log.showRoot=true",
+    "-c", "log.showSignature=false",
+]  # fmt: skip
 _ENV = {
     "GIT_CONFIG_GLOBAL": os.devnull,
     "GIT_CONFIG_NOSYSTEM": "1",
     "GIT_NO_LAZY_FETCH": "1",
     "GIT_TERMINAL_PROMPT": "0",
     "LC_ALL": "C.UTF-8",
+    "TZ": "UTC",
 }
 
 
-class HistoryReadError(Exception):
+class HistoryReadError(OSError):
     """git refused to answer; the message is git's own."""
 
 
@@ -53,24 +69,36 @@ def _inherited() -> dict[str, str]:
     return {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
 
 
-def run_git(root: Path, args: list[str], stdin: str | None = None) -> str:
-    """Output of one read-only git command, or ``HistoryReadError``."""
+def _run(root: Path, args: list[str], stdin: str = "") -> bytes:
     try:
         done = subprocess.run(
-            ["git", "--no-replace-objects", "-C", str(root), *args],
-            input=stdin,
+            ["git", "--no-replace-objects", "-C", str(root), *_PLAIN, *args],
+            input=stdin.encode(),
             env={**_inherited(), **_ENV},
             capture_output=True,
-            encoding="utf-8",
-            errors="replace",
             timeout=_TIMEOUT_S,
             check=False,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise HistoryReadError(f"git {args[0]}: {exc}") from exc
     if done.returncode != 0:
-        raise HistoryReadError(f"git {args[0]}: {done.stderr.strip()[:300]}")
+        said = done.stderr.decode("utf-8", "replace").strip()
+        raise HistoryReadError(f"git {args[0]}: {said[:300]}")
     return done.stdout
+
+
+def run_git(root: Path, args: list[str], stdin: str = "") -> str:
+    """Output of one read-only git command, or ``HistoryReadError``.
+
+    A carriage return stays one: read as a line end, it would let a line of a
+    file or of a message pass for a line of git's.
+    """
+    return _run(root, args, stdin).decode("utf-8", "replace")
+
+
+def path_in_clone(root: Path) -> str:
+    """Where ``root`` lies in the clone it belongs to; "" when it is its root."""
+    return run_git(root, ["rev-parse", "--show-prefix"]).strip("\n")
 
 
 def resolve_commit(root: Path, rev: str) -> str:
@@ -80,36 +108,44 @@ def resolve_commit(root: Path, rev: str) -> str:
     ).strip()
 
 
+def utc_instant(date: str) -> str:
+    """An ISO 8601 date as one UTC instant; ``ValueError`` when it is not one.
+
+    A day alone is its first instant. git would take it at the time of day the
+    command runs, and any other text as now.
+    """
+    moment = datetime.fromisoformat(date)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=UTC)
+    return moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def last_commit_before(root: Path, date: str, rev: str = "HEAD") -> str:
     """The commit of the first-parent line of ``rev`` that stood at ``date``."""
-    tip = resolve_commit(root, rev)
-    found = run_git(
-        root, ["rev-list", "-1", "--first-parent", f"--before={date}", tip]
-    ).strip()
+    tip, until = resolve_commit(root, rev), f"--before={utc_instant(date)}"
+    found = run_git(root, ["rev-list", "-1", "--first-parent", until, tip]).strip()
     if not found:
         raise HistoryReadError(f"no commit before {date}")
     return found
 
 
+def _log(root: Path, args: list[str]) -> Iterator[CommitRecord]:
+    out = run_git(root, ["log", _DATES, *_LOG_FORMAT, *args])
+    for record in f"\0{out}".split(_BETWEEN)[1:]:
+        head, _, names = record.strip("\0").partition("\0\0\n")
+        sha, date, message = head.split("\0")
+        paths = tuple(names.split("\0")) if names else ()
+        yield CommitRecord(sha, date, message[1:].strip(), paths)
+
+
 def read_commits(root: Path, rev: str) -> Iterator[CommitRecord]:
     """Every commit reachable from ``rev`` but the merges, newest first."""
-    out = run_git(
-        root,
-        ["log", "--no-merges", "--name-only", _LOG_FORMAT, resolve_commit(root, rev)],
-    )
-    for record in out.split(_RECORD)[1:]:
-        sha, date, message, names = record.split(_UNIT, 3)
-        paths = tuple(line for line in names.split("\n") if line.strip())
-        yield CommitRecord(sha, date, message.strip(), paths)
+    return _log(root, ["--no-merges", "--name-only", resolve_commit(root, rev)])
 
 
-def reverted_commits(commits: Iterable[CommitRecord]) -> dict[str, str]:
-    """Prefix of each reverted hash, as written, to the commit reverting it."""
-    return {
-        prefix: commit.sha
-        for commit in commits
-        for prefix in _REVERTS.findall(commit.message)
-    }
+def list_commits(root: Path, rev: str) -> frozenset[str]:
+    """The hash of every commit reachable from ``rev``."""
+    return frozenset(run_git(root, ["rev-list", resolve_commit(root, rev)]).split())
 
 
 def list_files(root: Path, rev: str) -> dict[str, str]:
@@ -132,18 +168,8 @@ def read_blob(root: Path, blob: str) -> str:
 
 def read_blobs(root: Path, blobs: Iterable[str]) -> dict[str, str]:
     """Many blobs in one git process; a name git does not hold is left out."""
-    wanted = sorted(set(blobs))
-    done = subprocess.run(
-        ["git", "--no-replace-objects", "-C", str(root), "cat-file", "--batch"],
-        input="".join(f"{blob}\n" for blob in wanted).encode("ascii"),
-        env={**_inherited(), **_ENV},
-        capture_output=True,
-        timeout=_TIMEOUT_S,
-        check=False,
-    )
-    if done.returncode != 0:
-        raise HistoryReadError(f"git cat-file: {done.stderr[:300]!r}")
-    found, at, out = {}, 0, done.stdout
+    asked = "".join(f"{blob}\n" for blob in sorted(set(blobs)))
+    found, at, out = {}, 0, _run(root, ["cat-file", "--batch"], asked)
     while at < len(out):
         end = out.index(b"\n", at)
         name, kind, *size = out[at:end].decode("ascii").split()
@@ -158,17 +184,7 @@ def read_message(root: Path, sha: str) -> CommitRecord:
     """One commit by its full hash, the way ``read_commits`` yields it."""
     if not _HEX.fullmatch(sha):
         raise HistoryReadError(f"not an object name: {sha!r}")
-    out = run_git(
-        root,
-        ["log", "--no-walk", "--name-only", _LOG_FORMAT, f"{sha}^{{commit}}"],
-    )
-    full, date, message, names = out.split(_RECORD, 1)[1].split(_UNIT, 3)
-    return CommitRecord(
-        full,
-        date,
-        message.strip(),
-        tuple(line for line in names.split("\n") if line.strip()),
-    )
+    return next(_log(root, ["--no-walk", "--name-only", f"{sha}^{{commit}}"]))
 
 
 def added_lines(root: Path, shas: list[str]) -> dict[str, dict[str, list[str]]]:
@@ -178,49 +194,75 @@ def added_lines(root: Path, shas: list[str]) -> dict[str, dict[str, list[str]]]:
     out = run_git(
         root,
         [
-            "log",
-            "--no-walk=unsorted",
-            "--stdin",
-            "-p",
-            "--unified=0",
-            "--no-color",
-            "--no-ext-diff",
-            "--no-textconv",
-            "--no-renames",
-            "--format=%x1e%H",
+            "log", "--no-walk=unsorted", "--stdin", "-p", "--unified=0", "--no-color",
+            "--no-ext-diff", "--no-textconv", "--no-renames", "--format=commit %H",
         ],
         "\n".join(shas) + "\n",
-    )
+    )  # fmt: skip
+    # No line of a file can start a record: in a patch it follows a sign.
+    records = re.split(r"^commit ", out, flags=re.MULTILINE)[1:]
     return {
-        record.split("\n", 1)[0].strip(): _added_by_file(record)
-        for record in out.split(_RECORD)[1:]
+        sha: _added_by_file(patch)
+        for sha, _, patch in (record.partition("\n") for record in records)
     }
 
 
 def _added_by_file(patch: str) -> dict[str, list[str]]:
+    """Lines added per file. A hunk says how many lines it has, so an added line
+    that looks like a file header stays a line."""
     added: dict[str, list[str]] = {}
-    path = ""
+    path, left = "", 0
     for line in patch.split("\n"):
-        if line.startswith("+++ "):
+        if left and line[:1] in ("+", "-"):
+            left -= 1
+            if line[0] == "+" and path:
+                added.setdefault(path, []).append(line[1:])
+        elif line.startswith("+++ "):
             path = line[6:].strip() if line.startswith("+++ b/") else ""
-        elif line.startswith("+") and path:
-            added.setdefault(path, []).append(line[1:])
+        elif hunk := _HUNK.match(line):
+            left = int(hunk[1] or 1) + int(hunk[2] or 1)
     return added
 
 
+def _brought_by(root: Path, merge: str) -> list[str]:
+    """The commits a merge brought; none when the clone does not hold it."""
+    try:
+        return run_git(root, ["rev-list", f"{merge}^1..{merge}"]).split()
+    except HistoryReadError:
+        return []
+
+
 def read_reverts(root: Path, rev: str) -> dict[str, str]:
-    """``reverted_commits`` of ``rev``, read without walking every message."""
-    out = run_git(
-        root,
-        ["log", "--grep=This reverts commit", _LOG_FORMAT, resolve_commit(root, rev)],
-    )
-    records = (record.split(_UNIT) for record in out.split(_RECORD)[1:])
-    return reverted_commits(CommitRecord(r[0], r[1], r[2], ()) for r in records)
+    """Each reverted hash, as written, to the commit of ``rev`` reverting it.
+
+    A revert that was reverted in turn no longer counts, and reverting a merge
+    reverts every commit it had brought.
+    """
+    asked = ["--topo-order", "--grep=This reverts commit", resolve_commit(root, rev)]
+    found: dict[str, str] = {}
+    for commit in _log(root, asked):  # a revert comes before what it reverts
+        if any(commit.sha.startswith(prefix) for prefix in found):
+            continue
+        for reverted, merge in _REVERTS.findall(commit.message):
+            for sha in [reverted, *(_brought_by(root, reverted) if merge else [])]:
+                found.setdefault(sha, commit.sha)
+    return found
 
 
 def read_tree_file(root: Path, path: str) -> str | None:
     """A file of the working tree; None when it is absent or outside ``root``."""
-    target = (root / path).resolve()
-    if not target.is_relative_to(root.resolve()) or not target.is_file():
-        return None
-    return target.read_text(encoding="utf-8", errors="replace")
+    target = root / path_inside(root, path)
+    try:
+        return target.read_text("utf-8", "replace") if target.is_file() else None
+    except OSError:
+        return None  # not readable
+
+
+def path_inside(root: Path, name: str) -> str:
+    """``name``, relative or absolute, as a path from ``root``; "" when it leads
+    elsewhere, links followed."""
+    try:
+        path = (root / name).resolve().relative_to(root.resolve()).as_posix()
+    except (OSError, ValueError, RuntimeError):
+        return ""  # outside, a name no file can have, or a loop of links
+    return "" if path == "." else path

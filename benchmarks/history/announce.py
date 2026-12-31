@@ -18,14 +18,15 @@ event expected. The judge does not know that one set in two is a control: the
 facts of another event, drawn from the same memory. Its yes rate on controls is
 the rate at which it says yes to anything.
 
-source: ADR-1148; brief 07, "Tests que les agents ne voient pas" """
+source: ADR-1148"""
 
 from __future__ import annotations
 
 import json
 import random
 import re
-from collections.abc import Mapping, Sequence
+from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from mcp_server.core.history_extract import extract_facts, is_fix, is_revert
@@ -150,21 +151,29 @@ def read_verdicts(answer: str, cases: Sequence[Case]) -> list[list[int]]:
     return verdicts
 
 
+def announced(judged: Sequence[tuple[Case, Sequence[int]]]) -> dict[str, int]:
+    """Events per family that at least one of the two questions announced."""
+    found = {
+        (case.family, case.event.source)
+        for case, verdicts in judged
+        if case.question != CONTROL and ANNOUNCES in verdicts
+    }
+    return dict(Counter(family for family, _source in found))
+
+
 def summarize(
-    totals: Mapping[str, int], judged: Sequence[tuple[Case, Sequence[int]]]
-) -> dict[str, dict[str, float]]:
+    judged: Sequence[tuple[Case, Sequence[int]]],
+) -> dict[str, dict[str, int]]:
     """Per family and question: events announced, facts shown, facts off topic."""
-    table: dict[str, dict[str, float]] = {}
+    table: dict[str, dict[str, int]] = {}
     for case, verdicts in judged:
         row = table.setdefault(
             f"{case.family}/{case.question}",
             {"events": 0, "announced": 0, "facts": 0, "announcing": 0, "unrelated": 0},
         )
         row["events"] += 1
-        row["announced"] += any(v == ANNOUNCES for v in verdicts)
+        row["announced"] += ANNOUNCES in verdicts
         row["facts"] += len(verdicts)
         row["announcing"] += sum(v == ANNOUNCES for v in verdicts)
         row["unrelated"] += sum(v == UNRELATED for v in verdicts)
-    for name, row in table.items():
-        row["of_all_events"] = totals.get(name.split("/")[0], 0)
     return table

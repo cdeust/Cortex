@@ -1,13 +1,17 @@
-"""Ask the working tree about a fact, so that its check can run again.
+"""Ask a repository about a fact, so that its check can run again.
+
+Pure: the repository is a ``Repository`` the caller passes. The one in use is
+the module ``infrastructure.history_git``.
 
 source: ADR-1148"""
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from pathlib import Path
+from typing import Any, Protocol
 
 from mcp_server.core.history_check import CheckResult, Observation, check_fact
+from mcp_server.core.history_events import CommitText, commit_event, document_event
 from mcp_server.core.history_model import (
     COMMIT,
     DOCUMENT,
@@ -15,8 +19,16 @@ from mcp_server.core.history_model import (
     HistoryFact,
     squash,
 )
-from mcp_server.handlers.history_reading import commit_event, document_event
-from mcp_server.infrastructure import history_git as git
+
+
+class Repository(Protocol):
+    """The questions a check asks; ``root`` is the caller's own handle."""
+
+    def list_commits(self, root: Any, rev: str) -> frozenset[str]: ...
+    def read_message(self, root: Any, sha: str) -> CommitText: ...
+    def read_blob(self, root: Any, blob: str) -> str: ...
+    def read_reverts(self, root: Any, rev: str) -> dict[str, str]: ...
+    def read_tree_file(self, root: Any, path: str) -> str | None: ...
 
 
 class HistoryChecker:
@@ -26,11 +38,15 @@ class HistoryChecker:
     are kept for the life of the object, which is one request.
     """
 
-    def __init__(self, root: Path, events: Mapping[str, HistoryEvent]) -> None:
+    def __init__(
+        self, root: Any, events: Mapping[str, HistoryEvent], repository: Repository
+    ) -> None:
         self.root = root
+        self._git = repository
         self._events: dict[str, HistoryEvent | None] = dict(events)
         self._lines: dict[str, frozenset[str] | None] = {}
         self._reverts: dict[str, str] | None = None
+        self._commits: frozenset[str] | None = None
 
     def _event(self, source: str) -> HistoryEvent | None:
         if source not in self._events:
@@ -40,18 +56,35 @@ class HistoryChecker:
     def _open(self, source: str) -> HistoryEvent | None:
         kind, _, ref = source.partition(":")
         try:
-            if kind == COMMIT:
-                return commit_event(git.read_message(self.root, ref))
+            if kind == COMMIT and self._in_history(ref):
+                return commit_event(self._git.read_message(self.root, ref))
             if kind == DOCUMENT:
                 path, _, blob = ref.rpartition("@")
-                return document_event(path, blob, "", git.read_blob(self.root, blob))
-        except git.HistoryReadError:
+                return document_event(
+                    path, blob, "", self._git.read_blob(self.root, blob)
+                )
+        except OSError:
             return None  # the check reports it: "does not open"
         return None
 
+    def _in_history(self, sha: str) -> bool:
+        """A commit an amend or a rebase replaced can still be opened for weeks."""
+        if self._commits is None:
+            self._commits = self._git.list_commits(self.root, "HEAD")
+        return sha in self._commits
+
+    def _today(self, source: str) -> HistoryEvent | None:
+        """The document as the working tree has it; empty when it is gone."""
+        kind, _, ref = source.partition(":")
+        if kind != DOCUMENT:
+            return None
+        path, _, blob = ref.rpartition("@")
+        text = self._git.read_tree_file(self.root, path)
+        return document_event(path, blob, "", text or "")
+
     def _file(self, path: str) -> frozenset[str] | None:
         if path not in self._lines:
-            text = git.read_tree_file(self.root, path)
+            text = self._git.read_tree_file(self.root, path)
             self._lines[path] = (
                 None if text is None else frozenset(map(squash, text.split("\n")))
             )
@@ -62,7 +95,7 @@ class HistoryChecker:
         if kind != COMMIT:
             return ""
         if self._reverts is None:
-            self._reverts = git.read_reverts(self.root, "HEAD")
+            self._reverts = self._git.read_reverts(self.root, "HEAD")
         for prefix, later in self._reverts.items():
             if ref.startswith(prefix):
                 return f"{COMMIT}:{later}"
@@ -77,6 +110,7 @@ class HistoryChecker:
             fact,
             Observation(
                 event=self._event(fact.source),
+                today=self._today(fact.source),
                 existing_paths=frozenset(there),
                 file_lines=there,
                 replaced_by=self._replaced_by(fact.source),

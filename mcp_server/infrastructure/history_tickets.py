@@ -10,7 +10,7 @@ A cut date drops every record created after it, every comment written after
 it, and every record edited after it: GitHub returns only the last text of a
 ticket, so a text edited after the cut may say what happened after the cut.
 
-source: ADR-1148; https://docs.github.com/en/rest/issues/issues"""
+source: ADR-1148 ; https://docs.github.com/en/rest/issues/issues"""
 
 from __future__ import annotations
 
@@ -19,6 +19,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+
+from mcp_server.infrastructure.history_git import utc_instant
 
 
 @dataclass
@@ -44,12 +46,21 @@ def _records(folder: Path) -> Iterator[dict[str, Any]]:
         yield from loaded
 
 
+def _date(raw: dict[str, Any]) -> str:
+    """When the record was last written; a record with no date is refused, since
+    nothing would say that it is not from after the cut."""
+    date = raw.get("updated_at") or raw.get("created_at")
+    if not date:
+        raise ValueError(f"a record has no date: {raw.get('url') or raw.get('id')}")
+    return date
+
+
 def _ticket(raw: dict[str, Any]) -> TicketRecord:
     return TicketRecord(
         number=int(raw["number"]),
         is_pull_request="pull_request" in raw or "merged_at" in raw,
-        created_at=raw["created_at"],
-        updated_at=raw.get("updated_at") or raw["created_at"],
+        created_at=raw.get("created_at") or _date(raw),
+        updated_at=_date(raw),
         closed_at=raw.get("closed_at") or "",
         title=raw.get("title") or "",
         body=raw.get("body") or "",
@@ -62,22 +73,26 @@ def _is_person(raw: dict[str, Any]) -> bool:
 
 
 def read_tickets(folder: Path, until: str = "") -> list[TicketRecord]:
-    """Tickets of the export, by number; ``until`` is an ISO 8601 UTC instant."""
+    """Tickets of the export, by number; ``until`` is an ISO 8601 date.
+
+    GitHub writes its dates as UTC instants, so they compare as text."""
     if not folder.is_dir():
         raise FileNotFoundError(f"no ticket export at {folder}")
+    limit = utc_instant(until) if until else ""
     tickets: dict[int, TicketRecord] = {}
     comments: list[tuple[str, int, str]] = []
     for raw in _records(folder):
-        if until and raw.get("updated_at", raw["created_at"]) > until:
+        if limit and _date(raw) > limit:
             continue
         if "issue_url" in raw:
             if _is_person(raw) and raw.get("body"):
                 number = int(raw["issue_url"].rsplit("/", 1)[-1])
-                comments.append((raw["created_at"], number, raw["body"]))
+                written = raw.get("created_at") or _date(raw)
+                comments.append((written, number, raw["body"]))
         elif "number" in raw:
             ticket = _ticket(raw)
             tickets[ticket.number] = ticket
-    for _date, number, body in sorted(comments):
+    for _written, number, body in sorted(comments):
         if number in tickets:
             tickets[number].comments.append(body)
     return [tickets[number] for number in sorted(tickets)]

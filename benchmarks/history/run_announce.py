@@ -55,7 +55,38 @@ def _pick(hidden: list, wanted: int) -> list:
     return picked
 
 
-def main() -> None:
+def _hidden(root: Path, before: str) -> tuple[str, list]:
+    """The commit of the cut and the bugs and decisions that came after it."""
+    cut = git.last_commit_before(root, before)
+    alive = frozenset(git.list_files(root, cut))
+    commits, instant = git.read_commits(root, "HEAD"), git.utc_instant(before)
+    after = [commit_event(c) for c in commits if c.date > instant]
+    return cut, announce.hidden_events(after, alive)
+
+
+def _judge_all(
+    cases: list[Case], model: str, jobs: int
+) -> tuple[list[tuple[Case, list[int]]], float]:
+    starts = range(0, len(cases), _CASES_PER_CALL)
+    groups = [cases[at : at + _CASES_PER_CALL] for at in starts]
+    with ThreadPoolExecutor(jobs) as pool:
+        judged = list(pool.map(lambda group: _judge(group, model), groups))
+    pairs = [
+        pair
+        for group, (verdicts, _cost) in zip(groups, judged, strict=True)
+        for pair in zip(group, verdicts, strict=True)
+    ]
+    return pairs, round(sum(cost for _verdicts, cost in judged), 3)
+
+
+def _row(case: Case, verdicts: list[int]) -> str:
+    facts = [{"source": f.source, "claim": f.claim} for f in case.facts]
+    row = {"event": case.event.source, "title": case.event.title, "facts": facts}
+    row |= {"family": case.family, "question": case.question, "verdicts": verdicts}
+    return json.dumps(row, ensure_ascii=False) + "\n"
+
+
+def _arguments() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
     parser.add_argument("clone", type=Path)
     parser.add_argument("--before", required=True)
@@ -64,47 +95,36 @@ def main() -> None:
     parser.add_argument("--events", type=int, default=60)
     parser.add_argument("--judge", default="sonnet")
     parser.add_argument("--jobs", type=int, default=8)
-    args = parser.parse_args()
-    root, facts = args.clone.resolve(), read_facts(args.facts)
-    index = FactIndex([fact for fact in map(parse_fact, facts) if fact])
-    cut = git.last_commit_before(root, args.before)
-    alive = frozenset(git.list_files(root, cut))
-    after = [
-        commit_event(c) for c in git.read_commits(root, "HEAD") if c.date > args.before
-    ]
-    hidden = announce.hidden_events(after, alive)
-    totals = Counter(family for _event, family, _files in hidden)
-    cases = announce.with_controls(_cases(index, _pick(hidden, args.events)), SEED)
-    groups = [
-        cases[i : i + _CASES_PER_CALL] for i in range(0, len(cases), _CASES_PER_CALL)
-    ]
-    with ThreadPoolExecutor(args.jobs) as pool:
-        judged = list(pool.map(lambda group: _judge(group, args.judge), groups))
-    pairs = [
-        pair
-        for group, (verdicts, _cost) in zip(groups, judged, strict=True)
-        for pair in zip(group, verdicts, strict=True)
-    ]
+    return parser.parse_args()
+
+
+def main() -> None:
+    args = _arguments()
+    texts = [text for found in read_facts(args.facts).values() for text in found]
+    index = FactIndex([fact for fact in map(parse_fact, texts) if fact])
+    cut, hidden = _hidden(args.clone.resolve(), args.before)
+    picked = _pick(hidden, args.events)
+    cases = announce.with_controls(_cases(index, picked), SEED)
+    pairs, cost = _judge_all(cases, args.judge, args.jobs)
     report = {
-        "cut": cut, "facts": len(facts), "hidden": dict(totals),
-        "asked": {f: min(args.events, n) for f, n in totals.items()},
-        "table": announce.summarize(totals, pairs),
-        "judge_cost_usd": round(sum(cost for _v, cost in judged), 3),
-    }  # fmt: skip
+        "cut": cut,
+        "facts": len(texts),
+        "hidden": Counter(family for _event, family, _files in hidden),
+        "asked": Counter(family for _event, family, _files in picked),
+        "announced": announce.announced(pairs),
+        "table": announce.summarize(pairs),
+        "judge_cost_usd": cost,
+    }
     args.out.mkdir(parents=True, exist_ok=True)
-    (args.out / "report.json").write_text(
-        json.dumps(report, indent=1), encoding="utf-8"
-    )
-    rows = [
-        {"event": c.event.source, "title": c.event.title, "family": c.family,
-         "question": c.question, "verdicts": v,
-         "facts": [{"source": f.source, "claim": f.claim} for f in c.facts]}
-        for c, v in pairs
-    ]  # fmt: skip
-    text = "\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
-    (args.out / "cases.jsonl").write_text(text + "\n", encoding="utf-8")
-    print(json.dumps(report, indent=1))
+    text = json.dumps(report, indent=1)
+    (args.out / "report.json").write_text(text, encoding="utf-8")
+    rows = "".join(_row(case, verdicts) for case, verdicts in pairs)
+    (args.out / "cases.jsonl").write_text(rows, encoding="utf-8")
+    print(text)
 
 
 if __name__ == "__main__":
+    from mcp_server.hooks.wiring import wire_composition_root  # noqa: PLC0415 — source: issue #560
+
+    wire_composition_root()
     main()

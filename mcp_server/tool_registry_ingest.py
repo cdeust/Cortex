@@ -16,7 +16,9 @@ from mcp_server.handlers import (
     ingest_codebase,
     ingest_document,
     ingest_findings,
+    ingest_history,
     ingest_prd,
+    recall_history,
 )
 from mcp_server.mcp_progress import McpProgress
 from mcp_server.shared.progress import NullProgress
@@ -33,6 +35,8 @@ SCHEMAS: dict[str, dict] = {
     "ingest_prd": ingest_prd.schema,
     "ingest_findings": ingest_findings.schema,
     "ingest_document": ingest_document.schema,
+    "ingest_history": ingest_history.schema,
+    "recall_history": recall_history.schema,
 }
 
 
@@ -41,8 +45,9 @@ def register(mcp: MCPServer, *, codebase: bool = True, prd: bool = True) -> None
 
     source: ADR-0696
 
-    ``ingest_findings`` and ``ingest_document`` always register (see module
-    docstring — both file-only, no upstream MCP dependency to gate on).
+    ``ingest_findings``, ``ingest_document``, ``ingest_history`` and
+    ``recall_history`` always register: they read local files and the local
+    clone, with no upstream MCP dependency to gate on.
     """
     if codebase:
         _register_ingest_codebase(mcp)
@@ -51,6 +56,8 @@ def register(mcp: MCPServer, *, codebase: bool = True, prd: bool = True) -> None
         _register_ingest_prd(mcp)
     _register_ingest_findings(mcp)
     _register_ingest_document(mcp)
+    _register_ingest_history(mcp)
+    _register_recall_history(mcp)
 
 
 def _register_ingest_codebase(mcp: MCPServer) -> None:
@@ -193,4 +200,54 @@ def _register_ingest_document(mcp: MCPServer) -> None:
                 "domain": domain,
             },
             tool_name="ingest_document",
+        )
+
+
+def _register_ingest_history(mcp: MCPServer) -> None:
+    @mcp.tool(
+        name="ingest_history",
+        **tool_kwargs(ingest_history.schema),
+    )
+    async def tool_ingest_history(
+        directory: str | None = None,
+        tickets_path: str | None = None,
+        facts_path: str | None = None,
+        before: str | None = None,
+        dry_run: bool = False,
+    ) -> dict[str, Any]:
+        """Read a repository's whole history into sourced facts."""
+        return await safe_handler(
+            ingest_history.handler,
+            {
+                "directory": directory,
+                "tickets_path": tickets_path,
+                "facts_path": facts_path,
+                "before": before,
+                "dry_run": dry_run,
+            },
+            tool_name="ingest_history",
+        )
+
+
+def _register_recall_history(mcp: MCPServer) -> None:
+    @mcp.tool(
+        name="recall_history",
+        **tool_kwargs(recall_history.schema),
+    )
+    async def tool_recall_history(
+        task: str | None = None,
+        files: list[str] | None = None,
+        directory: str | None = None,
+        limit: int = 3,
+    ) -> dict[str, Any]:
+        """Return the facts of the repository's history that hold now."""
+        return await safe_handler(
+            recall_history.handler,
+            {
+                "task": task,
+                "files": files,
+                "directory": directory,
+                "limit": limit,
+            },
+            tool_name="recall_history",
         )

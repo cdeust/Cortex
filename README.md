@@ -42,7 +42,7 @@ files. We hold that intent to the
 publish **no CO₂ or energy figure**, because we have not measured one.
 [What we do and do not claim ↓](#green-software-engineering)
 
-> **36 implemented, inspectable neuroscience-inspired mechanisms · 57 memory tools · 11 lifecycle hooks · a self-curating per-project wiki — all local, all open-source, MIT.**
+> **36 implemented, inspectable neuroscience-inspired mechanisms · 59 memory tools · 11 lifecycle hooks · a self-curating per-project wiki — all local, all open-source, MIT.**
 >
 > The committed ablations do not establish that these 36 mechanisms improve retrieval
 > collectively or individually. Published neuroscience references explain their design;
@@ -281,7 +281,7 @@ TTL-based caches; some details may fade while the principle remains useful.
 
 In Claude Code and Codex alike that is automatic: 11 lifecycle hooks inject context at session
 start, recall per prompt, capture as you work, checkpoint before compaction, and run a wiki that
-curates itself. In any other stdio MCP host you call the same 57 tools yourself, or 60 when
+curates itself. In any other stdio MCP host you call the same 59 tools yourself, or 62 when
 the optional `ai-architect-mcp-codebase` and `ai-architect-mcp-spec` integrations are present.
 
 ## Does the retrieval work
@@ -348,7 +348,7 @@ bash <plugin-dir>/scripts/install-plugin.sh --postgres
 |  | SQLite (default) | PostgreSQL 15+ |
 |---|---|---|
 | Setup | none | pgvector >= 0.8.0, pg_trgm |
-| All 57 tools | yes | yes |
+| All 59 tools | yes | yes |
 | Retrieval tool interface | identical | identical |
 | Published retrieval quality | n=50 without reranker only ([#708](https://github.com/cdeust/Cortex/issues/708)) | LongMemEval-S n=500 above |
 | Fusion | in-process | server-side PL/pgSQL |

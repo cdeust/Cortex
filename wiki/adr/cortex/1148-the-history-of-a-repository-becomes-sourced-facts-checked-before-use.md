@@ -1,0 +1,69 @@
+---
+created: 2026-12-31T18:00:00Z
+kind: adr
+number: 1148
+status: accepted
+tags: [history, provenance, retrieval, benchmark]
+title: The history of a repository becomes sourced facts, checked before use
+---
+# ADR-1148: The history of a repository becomes sourced facts, checked before use
+
+## Status
+
+accepted. New module; nothing it touches changes behaviour. ADR-0231 (provenance grading) stands: this adds a check of the content behind a reference.
+
+## Context
+
+The owner asked that every commit, pull request, issue, incident and document of a company become a decision, a pitfall or a reason, with its source and a check run again before use, so that coding agents succeed more often than without memory. `seed_project` and `backfill_memories` read the present state of a tree and past sessions, not the history. `provenance` (ADR-0231) verifies that a reference exists, not that it says what the memory says.
+
+Three papers fixed the design before any code. None compares a memory with plain `git log`.
+
+- arXiv 2609.23570: injected records help when they are few and short; more of them does not.
+- arXiv 2610.27524: agents follow a memory that does not apply; silence is the safe default.
+- arXiv 2610.29823 and 2611.17316: what saves effort is where to look and what to run; reported gains are of the order of a few points, so a comparison needs paired tasks and an interval.
+
+## Decision
+
+1. **A fact is one of three kinds** (`decision`, `pitfall`, `reason`) and carries the exact words it rests on (`quote`) and, when the author wrote one, the exact words of its reason (`why`). Words that are not in the source refuse the fact, whoever wrote it. A reason nobody wrote is "reason unknown".
+2. **Two readers.** Rules (no model) read every event. An agent, `scripts/history_distill.py`, reads better and is optional: it runs on the user's own `claude` command, before any recall, and its facts pass the same refusal. An event an agent read speaks through that agent only.
+3. **The check runs at each recall**, on the working tree: the source opens, a source commit is still reachable from HEAD, a document still says it in the working tree, the quoted words are in it, no later commit reverted it, a file it is about exists, a line it wrote is still there. `holds` and `source_only` are shown; `changed`, `gone`, `superseded` and `broken` are withheld and counted.
+4. **Recall is deterministic and local**: TF-IDF closeness and file names, no model, no network. Under a closeness of 0.15, or with one shared word only, the answer is silence. A source gives one fact per answer.
+5. **Facts live in their own files**, `methodology/history/<project>/`, not in the memory store: consolidation rewrites the text of a memory, and an ordinary recall would show a fact unchecked. Deleting the folder forgets the history. A team shares the two files a ledger is built from, the agent's facts and the ticket export: `ingest_history` rebuilds the ledger from them on each workstation, without a model.
+6. **Two ways to an agent**: the tool `recall_history`, and the hook `history_context`, which adds the facts that apply to a prompt and those about a file the agent opens.
+7. **Nothing later than a given date is read** when `before` is set: commits, documents at that commit, tickets neither created nor updated later. This is what makes the measure below possible.
+8. **The measure** (`benchmarks/history/PROTOCOL.md`): the last six months of a repository are hidden; the memory is judged on the bugs and decisions it announced, on its false announcements, and on the coding tasks an agent solves with and without it. Cortex serves for tuning; the result comes from repositories frozen before the first run.
+
+Bounds chosen, not measured: 100 records per ledger file, 3 facts per prompt, 2 per opened file, 5 candidates checked per fact asked, 8 files and 3 anchors per fact, 4 companions per file, 20 sessions kept in the hook's state.
+
+## Measures
+
+Machine: 4 cores, 15 GB, Linux container, 2026-12-31. Repository: this one, cut at 2026-06-30 (742 non-merge commits, 51 pull requests, 17 issues, 20 documents).
+
+- Rules read the cut history in 6.4 s and the full one (3 849 events, 5 053 facts) in 90 s, with other processes at work.
+- An agent (two model sizes) read the 830 events for 6.15 and 0.70 USD: 577 facts with 3 refused, 732 facts with 20 refused.
+- Threshold (`benchmarks/history/calibrate_closeness.py`; 337 facts older than 2026-05-15, 193 later commits): at 0.15, half of the commits get an answer and the first fact is about a file the commit changed 26 % of the time, against 2.5 % for a fact drawn at random.
+
+| closeness | answered | first fact on a changed file |
+|---|---|---|
+| 0.00 | 1.00 | 0.20 |
+| 0.10 | 0.96 | 0.21 |
+| 0.15 | 0.52 | 0.26 |
+| 0.20 | 0.24 | 0.28 |
+| 0.25 | 0.10 | 0.25 |
+
+- The check, run again on the tree of 2026-12-31: of the 577 facts read at 2026-06-30, 258 still pass, 190 are about lines rewritten since and 129 about files that are gone. Without the check an agent would be given all of them.
+
+The six months after the cut, hidden from the reader (`benchmarks/history/announce_files.py` and `run_announce.py`):
+
+- Files: the 20 code files repaired most before the cut were all repaired again. They are touched by 41 % of the 209 hidden repairs, against 12 % for 20 files at random. The 20 most changed files do nearly as well (39 %): the list is worth its reasons and sources, not its accuracy.
+- Mechanism, by a model that judges blind and must quote both texts: 7 of 60 hidden repairs and 2 of 25 hidden decisions were announced; with the facts of another event, 1 of 144. Of 380 facts shown, 14 state the mechanism, 212 are about the same area and 154 about something else. Exact announcement is rare, and most facts shown are not announcements.
+
+These numbers come from the repository used for tuning. They are not the result the protocol asks for.
+
+The hook (`mcp_server/hooks/history_context.py`), seven runs each on this repository, 577 facts, four other processes at work: 0.09 s in the median without a ledger, 0.34 s for a prompt, 0.15 s for an opened file that has nothing to say; 0.37 s at most. It is written but not declared in the plugin: it would run on every prompt and every opened file of every user, and no measure says yet that it helps an agent. The comparison of agents decides.
+
+## Consequences
+
+Positive: an agent is told what broke before, in the author's words, and an outdated fact is withheld instead of repeated.
+
+Negative: the check opens git at each recall. A reason that only exists in a conversation stays unknown. Tickets must be exported first (`scripts/export_history_tickets.py`), and a ticket edited since is seen only after a new export. The check proves that the source says the words, not that the claim follows from them: only a reader can judge that. A decision record marked "superseded" is not detected, only a reverted commit is. To go back, remove the two tools, the hook and `methodology/history/`.

@@ -11,15 +11,23 @@ from __future__ import annotations
 
 import re
 
-# A trailer is `Token: value`. Only those that name people, sessions or tools
-# are dropped; `Fixes:` and `Refs:` say what a commit is about and stay
-# (git-interpret-trailers(1); ADR-1148).
+from mcp_server.shared.redaction_gate import redact_text
+
+# A trailer is `Token: value`, continued on lines that start with a space
+# (git-interpret-trailers(1)). Those that name people, sessions or tools are
+# dropped: every `…-by:` but the ones that point at a change (git's own
+# SubmittingPatches lists ten, all of people). `Fixes:` and `Refs:` say what a
+# commit is about and stay. source: ADR-1148
 _TRAILER = re.compile(
-    r"^\s*(?:co-authored-by|signed-off-by|reviewed-by|acked-by|tested-by|"
-    r"reported-by|cc|claude-session|change-id|reviewed-on|git-svn-id)\s*:.*$",
+    r"^[ \t>*+-]*(?:(?!(?:caused|introduced|fixed|blocked|replaced|superseded)-by)"
+    r"[a-z][a-z-]*-by|cc|author|committer|thanks-to|on-behalf-of|claude-session|"
+    r"change-id|reviewed-on|git-svn-id)[ \t*]*:.*(?:\n[ \t]+\S.*)*$",
     re.IGNORECASE | re.MULTILINE,
 )
-_EMAIL = re.compile(r"<?[\w.+-]+@[\w-]+\.[\w.-]+>?")
+# `lodash@4.17.21` is a version, not an address; `root@10.0.0.1` is one.
+_EMAIL = re.compile(
+    r"<?(?<![\w.%+'-])[\w.%+'-]+@(?!v?\d+\.\d+(?:\.\d+)?(?!\.?\d))[\w-]+\.[\w.-]*\w>?"
+)
 _HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _FENCE = re.compile(r"^\s*(```|~~~).*?^\s*\1\s*$", re.DOTALL | re.MULTILINE)
 _BULLET = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+")
@@ -34,6 +42,16 @@ def clean_text(text: str) -> str:
     text = _HTML_COMMENT.sub("", (text or "").replace("\r\n", "\n"))
     text = _TRAILER.sub("", text)
     return _EMAIL.sub("", text).strip()
+
+
+def cleaned(text: str) -> str:
+    """``clean_text``, then every secret replaced by the redaction gate."""
+    return redact_text(clean_text(text))
+
+
+def is_clean(text: str) -> bool:
+    """True when ``text`` names no person's address and holds no secret."""
+    return cleaned(text) == text
 
 
 def _blocks(text: str) -> list[str]:

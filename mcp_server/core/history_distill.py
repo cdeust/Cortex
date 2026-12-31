@@ -57,7 +57,7 @@ answer when nothing qualifies.
 """
 
 _ARRAY = re.compile(r"\[.*\]", re.DOTALL)
-# source: measured 2026-12-31 on this repository: 86 % of its 3 848 events, and
+# source: measured 2026-12-31 on this repository: 86 % of its 3 849 events, and
 # 98 % of the 830 before 2026-06-30, are shorter; ADR-1148
 _MAX_TEXT = 6000
 # source: ADR-1148 — enough of a patch to name what changed
@@ -99,7 +99,7 @@ def _to_fact(
 ) -> HistoryFact:
     """Build one fact or raise ``ValueError`` with the reason for refusal."""
     number = raw.get("event")
-    if not isinstance(number, int) or not 1 <= number <= len(events):
+    if type(number) is not int or not 1 <= number <= len(events):
         raise ValueError(f"no such event: {number!r}")
     event = events[number - 1]
     if raw.get("kind") not in FACT_KINDS:

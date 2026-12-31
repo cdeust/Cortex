@@ -57,6 +57,8 @@ _LATENCY_CLASS: dict[str, LatencyClass] = {
     "predict": "interactive",
     "resolve_prediction": "interactive",
     "calibration": "interactive",
+    # A few facts checked against the working tree, no scan of the history
+    "recall_history": "interactive",
     # Wiki read/navigate stays interactive (single-page granularity)
     "wiki_read": "interactive",
     "wiki_list": "interactive",
@@ -77,6 +79,7 @@ _LATENCY_CLASS: dict[str, LatencyClass] = {
     "ingest_codebase": "batch",
     "ingest_prd": "batch",
     "ingest_findings": "batch",
+    "ingest_history": "batch",
     "wiki_reindex": "batch",
     "wiki_purge": "batch",
 }

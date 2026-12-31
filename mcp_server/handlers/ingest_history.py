@@ -5,18 +5,21 @@ source: ADR-1148"""
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import asdict
+from collections.abc import Mapping
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
 from mcp_server.core.history_model import (
     COMMIT,
     DOCUMENT,
+    HistoryEvent,
     HistoryFact,
     fact_is_grounded,
     parse_fact,
     render_fact,
 )
+from mcp_server.core.history_text import cleaned, is_clean
 from mcp_server.handlers import _write_scope as scope
 from mcp_server.handlers._tool_meta import IDEMPOTENT_WRITE
 from mcp_server.handlers.history_reading import (
@@ -48,7 +51,8 @@ schema = {
         "project's ledger. Distinct from `seed_project` (structure, "
         "configuration and docs of the current tree, no Git history) and "
         "`backfill_memories` (conversation transcripts). Returns the counts by "
-        "kind and by origin, and the refused facts."
+        "kind and by origin, and how many facts were refused, or left out by "
+        "the redaction gate."
     ),
     "inputSchema": {
         "type": "object",
@@ -90,22 +94,46 @@ schema = {
 }
 
 
-def _agent_facts(path: str, history: History) -> tuple[list[HistoryFact], list[str]]:
-    """Facts of an agent's file whose words are in the event they name."""
-    kept, refused = [], []
-    for content in read_facts(Path(path)):
+def _admitted(content: str, events: Mapping[str, HistoryEvent]) -> HistoryFact | None:
+    """The fact an agent wrote, or None when it is not the words of its event.
+
+    What the agent may word is cleaned like an event; what it may not comes
+    from the event.
+    """
+    try:
         fact = parse_fact(content)
-        event = history.events.get(fact.source) if fact else None
-        if fact and event and fact_is_grounded(fact, event):
-            kept.append(fact)
-        else:
-            refused.append(fact.source if fact else content[:80])
-    return kept, refused
+        event = events[fact.source] if fact else None
+        if not fact or not event or not fact_is_grounded(fact, event):
+            return None
+        paths = tuple(path for path in fact.paths if path in event.paths)
+        return replace(
+            fact,
+            claim=cleaned(fact.claim),
+            when=cleaned(fact.when),
+            date=event.date,
+            paths=paths,
+            anchors=tuple(
+                a for a in fact.anchors if a.path in paths and is_clean(a.line)
+            ),
+        )
+    except (KeyError, TypeError, ValueError):
+        return None  # not a record of ours, or an event not in this history
 
 
-def _merge(ruled: list[HistoryFact], read: list[HistoryFact]) -> list[HistoryFact]:
-    """An event an agent read speaks through the agent's facts only."""
-    covered = {fact.source for fact in read}
+def _agent_facts(path: str, history: History) -> tuple[list[HistoryFact], int, set]:
+    """Facts of an agent's file whose words are in the event they name, how many
+    others were refused, and the events the agent read."""
+    by_event = read_facts(Path(path))
+    written = [content for found in by_event.values() for content in found]
+    kept = [f for f in (_admitted(c, history.events) for c in written) if f]
+    return kept, len(written) - len(kept), set(by_event)
+
+
+def _merge(
+    ruled: list[HistoryFact], read: list[HistoryFact], covered: set[str]
+) -> list[HistoryFact]:
+    """An event an agent read speaks through the agent's facts only, even when
+    the agent found nothing in it."""
     unique = {
         (fact.source, fact.kind, fact.claim): fact
         for fact in [*read, *(f for f in ruled if f.source not in covered)]
@@ -147,12 +175,9 @@ async def handler(args: dict[str, Any] | None = None) -> dict[str, Any]:
         folder = args.get("tickets_path")
         tickets = read_tickets(Path(folder), before) if folder else []
         history = read_history(root, rev, tickets)
-        read, refused = (
-            _agent_facts(args["facts_path"], history)
-            if args.get("facts_path")
-            else ([], [])
-        )
-        facts = _merge(facts_by_rule(history), read)
+        path = args.get("facts_path")
+        read, refused, covered = _agent_facts(path, history) if path else ([], 0, set())
+        facts = _merge(facts_by_rule(history), read, covered)
     except (git.HistoryReadError, OSError, ValueError) as exc:
         return {"ingested": False, "reason": str(exc)}
     result = {**_summary(history, facts), "refused": refused}
@@ -160,8 +185,9 @@ async def handler(args: dict[str, Any] | None = None) -> dict[str, Any]:
         return {"ingested": False, "dry_run": True, **result}
     manifest = {**result, "before": before, "companions": companions(history)}
     ledger = ledger_dir(root)
-    write_ledger(ledger, map(render_fact, facts), _tickets_of(history, facts), manifest)
-    return {"ingested": True, "ledger": str(ledger), **result}
+    contents, tickets = map(render_fact, facts), _tickets_of(history, facts)
+    left_out = write_ledger(ledger, contents, tickets, manifest)
+    return {"ingested": True, "ledger": str(ledger), **result, "left_out": left_out}
 
 
 __all__ = ["handler", "schema"]

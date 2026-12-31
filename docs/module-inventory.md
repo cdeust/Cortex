@@ -203,6 +203,18 @@ not exist." The registered tools are listed in `docs/mcp-tools.md`.
 - `backup_manifest.py` — Versioned backup manifest: the class A resource table per backend (audit 2026-11-05), build from a scan, canonical JSON, parse refusing another format, version or table
 - `backup_verify.py` — Names every resource and file on which a tree's scan disagrees with a backup manifest (absent, not in the manifest, content differs); the restore check of issue #731
 
+*History of a repository (ADR-1148):*
+- `history_model.py` — `HistoryEvent`, `HistoryFact` (decision, pitfall, reason) and its stored text form; a quote must be in its source word for word
+- `history_text.py` — Cleaning (people trailers, e-mail addresses, HTML comments) and sentence cutting
+- `history_events.py` — Commit, ticket or document → cleaned, redacted event; the same function reads and re-checks
+- `history_extract.py` — Facts by rule, without a model; a reason the source does not give stays unknown
+- `history_distill.py` — The contract with an agent that reads the events: batches, prompt, and refusal of an answer that is not in its event
+- `history_scope.py` — The files a fact is about, and the lines that tie it to them
+- `history_check.py`, `history_checker.py` — The check of a fact, run again each time before it is used
+- `history_rank.py` — Which facts apply to a task or to files, and when to say nothing
+- `history_recall.py` — The first facts that apply and whose check passes now
+- `history_cochange.py` — Files that changed together (association rules over commits)
+
 *Undocumented (measured, not yet catalogued individually):* `core/streaming/`
 (5 files) and `core/context_assembly/` (14 files — 15 as of the issue #228
 split, minus `active_retrieval.py`, deleted by issue #201 as unwired dead
@@ -290,6 +302,9 @@ Run the measurement command in the header to get a current file listing.
 - `wiki_reindex_io.py` — Best-effort `.generated/INDEX.md`/`README.md` rebuild + superseded-page cleanup after a wiki write
 - `document_reader.py` — Reads a .docx (unzips `word/document.xml`) or a Confluence XHTML export off disk into the string its pure parser consumes; raises `DocumentReadError` on a bad container/decoding (issue #192)
 - `docx_media_reader.py` — Reads a .docx's `word/_rels/document.xml.rels` text and streams the named media parts through SHA-256 (`sha256:<hex>`, size) without holding them in memory (issue #732)
+- `history_git.py` — Reads commits, trees, blobs and reverts of the local clone; never fetches, never reads who wrote a commit (ADR-1148)
+- `history_tickets.py` — Reads the ticket export written by `scripts/export_history_tickets.py` (ADR-1148)
+- `history_ledger.py` — One project's history facts and quoted tickets, `~/.claude/methodology/history/<project-id>/` (ADR-1148)
 - `workflow_graph_source_ast.py` — `WorkflowGraphASTSource`, the AST-layer workflow-graph loader (ADR-0046); composition point over the three modules below (issue #275 split — was one 1029-line file)
 - `ap_sync_loop.py` — `_SyncLoop`, the cross-loop sync/drain primitive pinning one event loop across an `APBridge` caller's lifetime (issue #258: drains cancelled tasks before stopping the loop, closing the "Task was destroyed but it is pending!" GC-warning race)
 - `workflow_graph_ast_symbols.py` — AST *symbol* loading: the AP label set, the symbol-type mapping, and the per-label batched query + WHERE-clause construction
@@ -304,8 +319,8 @@ was the drift #114 was filed against).
 
 ## handlers/ — Composition roots
 
-57 standalone tools + 3 upstream-integration tools conditionally registered
-(60 total) + a `handlers/consolidation/` subpackage + per-tool helpers. See
+59 standalone tools + 3 upstream-integration tools conditionally registered
+(62 total) + a `handlers/consolidation/` subpackage + per-tool helpers. See
 `docs/mcp-tools.md` for the full tool catalogue with purpose and target
 latency.
 

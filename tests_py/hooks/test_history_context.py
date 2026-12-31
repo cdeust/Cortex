@@ -1,0 +1,178 @@
+"""The hook speaks once, only of what applies, and only of what still holds."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+
+import pytest
+
+from mcp_server.hooks import history_context as hook
+from mcp_server.infrastructure.config import METHODOLOGY_DIR
+from tests_py._history_repo import LINE, TASK, HistoryRepo
+
+_FIXED, _BESIDE = "src/client.py", "src/pool.py"
+_STATE = METHODOLOGY_DIR / "hook-cooldowns" / "history_context.json"
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch) -> HistoryRepo:
+    """The repair of one file, and two files that change together."""
+    repo = HistoryRepo(tmp_path / "repo")
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(repo.root))
+    monkeypatch.delenv("CLAUDE_PROJECT_ROOT", raising=False)
+    for step in range(3):
+        repo.commit(f"step {step}", src__pool_py=f"{step}\n", tests__pool_py=f"{step}")
+    repo.with_fix()
+    return repo
+
+
+@pytest.fixture
+def session(repo, tmp_path):
+    return Session(repo, str(tmp_path))
+
+
+class Session:
+    """One session: what the hook adds to a prompt and to a tool call."""
+
+    def __init__(self, repo: HistoryRepo, name: str) -> None:
+        self.common = {"session_id": name, "cwd": str(repo.root)}
+
+    def prompt(self, text: str) -> str:
+        event = {"hook_event_name": "UserPromptSubmit", "prompt": text}
+        return hook.process_event({**self.common, **event})
+
+    def tool(self, path: object, name: str = "Read") -> str:
+        event = {"hook_event_name": "PostToolUse", "tool_name": name}
+        inputs = {"file_path": path}
+        return hook.process_event({**self.common, **event, "tool_input": inputs})
+
+
+def test_silence_without_a_ledger(session):
+    assert session.prompt(TASK) == session.tool(_FIXED) == ""
+
+
+def test_silence_without_a_project():
+    assert hook.process_event({"hook_event_name": "UserPromptSubmit"}) == ""
+
+
+def test_a_prompt_gets_the_fact_with_its_reason_and_its_source(repo, session):
+    repo.ingest()
+    said = session.prompt(TASK)
+    sha = repo.git("rev-parse", "HEAD")
+    assert "The upload was lost because the server closes idle" in said
+    assert f"[commit {sha[:12]}, 2026-01-05; still in {_FIXED}: {LINE.strip()}]" in said
+
+
+def test_a_prompt_about_something_else_gets_nothing(repo, session):
+    repo.ingest()
+    assert session.prompt("translate the documentation to French") == ""
+
+
+def test_a_source_is_shown_once_per_session(repo, session):
+    repo.ingest()
+    assert session.prompt(TASK)
+    assert session.prompt(TASK) == ""
+    assert session.tool(_FIXED) == ""
+    assert Session(repo, "another " + session.common["session_id"]).prompt(TASK)
+
+
+def test_an_opened_file_brings_its_facts_that_fit_the_prompt(repo, session):
+    repo.ingest()
+    session.prompt("the upload")  # one word in common: silence so far
+    assert session.tool(_FIXED) == ""
+    other = Session(repo, "other " + session.common["session_id"])
+    state = hook.SessionState(other.common["session_id"])
+    state.task = TASK
+    state.save()
+    assert "The upload was lost" in other.tool(str(repo.root / _FIXED), "Edit")
+
+
+def test_the_files_that_change_with_it_are_named_once(repo, session):
+    repo.ingest()
+    said = session.tool(_BESIDE)
+    assert "usually also changed: tests/pool.py (3 of 3)" in said
+    assert session.tool(_BESIDE) == session.tool(_BESIDE, "Edit") == ""
+    assert session.tool(f"./{_BESIDE}") == session.tool(str(repo.root / _BESIDE)) == ""
+
+
+def test_a_file_outside_the_project_or_another_tool_says_nothing(repo, session):
+    repo.ingest()
+    outside = repo.root.parent / _BESIDE
+    outside.parent.mkdir()
+    outside.write_text("x")
+    for path in ("../src/pool.py", str(outside), "/etc/passwd", "", None, 3):
+        assert session.tool(path) == ""
+    assert session.tool(_BESIDE, "Bash") == ""
+
+
+def _rewrite(repo: HistoryRepo) -> None:
+    repo.write(_FIXED, "def upload(connection):\n    return queue(connection)\n")
+
+
+def _delete(repo: HistoryRepo) -> None:
+    (repo.root / _FIXED).unlink()
+
+
+def _revert(repo: HistoryRepo) -> None:
+    repo.git("revert", "--no-edit", "HEAD")
+
+
+def _amend(repo: HistoryRepo) -> None:
+    repo.git("commit", "-q", "--amend", "-m", "other words")
+
+
+@pytest.mark.parametrize("change", [_rewrite, _delete, _revert, _amend])
+def test_a_fact_that_no_longer_holds_is_not_shown(repo, session, change):
+    repo.ingest()
+    change(repo)
+    assert session.prompt(TASK) == session.tool(_FIXED) == ""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes")
+def test_the_start_of_the_prompt_is_kept_private(repo, session):
+    repo.ingest()
+    session.prompt(TASK)
+    assert TASK in _STATE.read_text(encoding="utf-8")
+    assert _STATE.stat().st_mode & 0o777 == 0o600
+    assert _STATE.parent.stat().st_mode & 0o777 == 0o700
+
+
+def test_the_state_keeps_no_secret_and_no_old_session(repo, session):
+    repo.ingest()
+    session.prompt("the login fails with password=hunter2hunter2 since today")
+    assert "hunter2" not in _STATE.read_text(encoding="utf-8")
+    for number in range(25):
+        Session(repo, f"{session.common['session_id']} {number}").prompt("x")
+    kept = json.loads(_STATE.read_text(encoding="utf-8"))
+    assert len(kept) == 20 and session.common["session_id"] not in kept
+
+
+def test_a_damaged_state_is_an_empty_one(repo, session):
+    repo.ingest()
+    session.prompt(TASK)
+    _STATE.write_text("{", encoding="utf-8")
+    assert session.prompt(TASK)
+
+
+def _process(event: dict) -> str:
+    done = subprocess.run(
+        [sys.executable, "-m", "mcp_server.hooks.history_context"],
+        input=json.dumps(event).encode(),
+        env=dict(os.environ),
+        capture_output=True,
+        check=True,
+    )
+    return done.stdout.decode("utf-8")
+
+
+def test_the_process_answers_the_host_or_prints_nothing(repo, session):
+    event = {**session.common, "hook_event_name": "UserPromptSubmit", "prompt": TASK}
+    assert _process(event) == ""
+    repo.ingest()
+    said = json.loads(_process(event))["hookSpecificOutput"]
+    assert said["hookEventName"] == "UserPromptSubmit"
+    assert "The upload was lost" in said["additionalContext"]
+    assert _process(event) == ""

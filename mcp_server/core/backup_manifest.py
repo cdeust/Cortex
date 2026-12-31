@@ -7,7 +7,8 @@ resource table is the class A set of
 
 - every backend: backend marker, wiki pages, raw-output artifacts, MCP
   connection list, cognitive profiles (``domains/``, ``index.json``, legacy
-  ``profiles.json*``), session log, capture spool;
+  ``profiles.json*``), session log, history facts (``history/``: the ticket
+  export and the agent's answers they were made from may be gone), capture spool;
 - ``sqlite``: ``methodology/memory.db`` (required);
 - ``managed``: the plugin-managed cluster and its password (both required; the
   password is marked ``secret``);
@@ -33,9 +34,9 @@ from dataclasses import dataclass
 from typing import Any, Mapping, Sequence
 
 FORMAT = "cortex-backup-manifest"
-# source: issue #731 slice 2, the first format; bump on any change to the
-# resource table or to the entry and file fields below.
-VERSION = 1
+# source: issue #731 slice 2, format 1; 2 added ``history`` (ADR-1148). Bump on
+# any change to the resource table or to the entry and file fields below.
+VERSION = 2
 # source: issue #731 slice 4 — the manifest's file at the root of a staged backup;
 # no resource of the table below lives at the root, so it is never an entry.
 MANIFEST_NAME = "cortex-backup-manifest.json"
@@ -107,6 +108,7 @@ RESOURCES: tuple[ResourceSpec, ...] = (
     ResourceSpec(
         "session_log", "methodology/session-log.json", "file", BACKENDS, False
     ),
+    ResourceSpec("history", "methodology/history", "dir", BACKENDS, False),
     ResourceSpec("capture_spool", ".capture-worker/spool", "dir", BACKENDS, False),
 )
 

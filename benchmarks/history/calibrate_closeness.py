@@ -22,12 +22,16 @@ from mcp_server.infrastructure import history_git as git
 from mcp_server.infrastructure.history_ledger import read_facts
 
 GRID = (0.0, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4)
-TOP = 3
+TOP = 3  # source: recall_history's default limit
 
 
 def main(facts_path: str, clone: str, split: str, cut: str) -> None:
     root = Path(clone)
-    parsed = [parse_fact(content) for content in read_facts(Path(facts_path))]
+    parsed = [
+        parse_fact(content)
+        for found in read_facts(Path(facts_path)).values()
+        for content in found
+    ]
     facts = [f for f in parsed if f and f.date < split and f.paths]
     tip = git.last_commit_before(root, cut)
     queries = [
