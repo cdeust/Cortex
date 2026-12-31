@@ -62,13 +62,13 @@ def _singular(word: str) -> str:
     """The S-stemmer: plural endings only, so identifiers keep their shape.
 
     source: Harman, "How Effective Is Suffixing?", JASIS 42(1), 1991: three
-    rules, "ies", "es" and "s", of which only the first that applies is used
+    rules, "ies", "es" and "s"; the last two both drop the "s", so one line does
     """
-    if len(word) >= _MIN_PLURAL and word.endswith("ies") and word[-4] not in "ae":
+    if len(word) < _MIN_PLURAL:
+        return word
+    if word.endswith("ies") and not word.endswith(("aies", "eies")):
         return word[:-3] + "y"
-    if len(word) >= _MIN_PLURAL and word.endswith("es") and word[-3] not in "aeo":
-        return word[:-1]
-    if len(word) >= _MIN_PLURAL and word.endswith("s") and word[-2] not in "us":
+    if word.endswith("s") and not word.endswith(("us", "ss")):
         return word[:-1]
     return word
 
@@ -78,14 +78,18 @@ def words_of(text: str) -> list[str]:
     found = []
     for raw in re.findall(r"\w+", text):
         parts = split_identifier(raw)
-        found.append(raw.lower())
+        found.append(raw)
         if len(parts) > 1:
             found.extend(parts)
     return [_singular(word) for word in tokenize(" ".join(found))]
 
 
+def _file_name(path: str) -> str:
+    return path.split("/")[-1]
+
+
 def _names(paths: Iterable[str]) -> str:
-    return " ".join(path.rsplit("/", 1)[-1] for path in paths)
+    return " ".join(_file_name(path) for path in paths)
 
 
 def _whole(fact: HistoryFact) -> str:
@@ -100,12 +104,12 @@ def _situation(fact: HistoryFact) -> str:
 def named_paths(text: str, known: Sequence[str]) -> frozenset[str]:
     """Known paths the text names, in full or by a file name that is unique."""
     names = set(_PATH.findall(text))
-    by_name = Counter(path.rsplit("/", 1)[-1] for path in known)
+    by_name = Counter(_file_name(path) for path in known)
     return frozenset(
         path
         for path in known
         if path in names
-        or (path.rsplit("/", 1)[-1] in names and by_name[path.rsplit("/", 1)[-1]] == 1)
+        or (_file_name(path) in names and by_name[_file_name(path)] == 1)
     )
 
 
@@ -130,7 +134,7 @@ class FactIndex:
         self._situations = [(words, self._norm(words)) for words in situations]
         self._known = sorted({path for fact in self.facts for path in fact.paths})
         # Two texts that name a `.py` file have no word in common for that.
-        self._extensions = {path.rsplit(".", 1)[-1].lower() for path in self._known}
+        self._extensions = {path.split(".")[-1].lower() for path in self._known}
 
     def _idf(self, held: int) -> float:
         return math.log((len(self.facts) - held + 0.5) / (held + 0.5) + 1.0)
@@ -139,14 +143,16 @@ class FactIndex:
         # `fsum` is exact: the order of a set changes from one process to the next,
         # and shows in the last digits of `sum` before Python 3.12.
         squares = (self._square.get(word, self._unheld) for word in words)
-        return math.sqrt(math.fsum(squares)) or 1.0
+        return math.sqrt(math.fsum(squares))
 
     def _cosine(
         self, asked: frozenset[str], norm: float, other: tuple[frozenset[str], float]
     ) -> float:
         words, length = other
-        shared = math.fsum(self._square.get(word, 0.0) for word in asked & words)
-        return shared / (norm * length)
+        shared = asked & words
+        if not shared:
+            return 0.0
+        return math.fsum(self._square[word] for word in shared) / (norm * length)
 
     def match(
         self, task: str, files: Sequence[str] = (), closeness: float = MIN_CLOSENESS

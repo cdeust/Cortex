@@ -78,5 +78,5 @@ def ticket_event(ticket: TicketText) -> HistoryEvent:
 def document_event(path: str, blob: str, date: str, raw: str) -> HistoryEvent:
     text = cleaned(raw)
     heading = re.search(r"^#\s+(.+)$", text, re.MULTILINE)
-    title = heading.group(1).strip() if heading else path.rsplit("/", 1)[-1]
+    title = heading.group(1).strip() if heading else path.split("/")[-1]
     return HistoryEvent(DOCUMENT, f"{path}@{blob}", date, title, text, (path,))

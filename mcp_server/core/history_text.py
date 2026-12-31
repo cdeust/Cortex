@@ -10,6 +10,7 @@ source: ADR-1148"""
 from __future__ import annotations
 
 import re
+from itertools import takewhile
 
 from mcp_server.shared.redaction_gate import redact_text
 
@@ -75,17 +76,19 @@ def sentences(text: str) -> list[str]:
     return found
 
 
+def _title(heading: str) -> str:
+    """The words of a Markdown heading, lowercase, without marks and number."""
+    title = _HEADING.sub("", heading).strip().strip("#").strip().lower()
+    return re.sub(r"^\d+[.)]\s*", "", title)
+
+
 def section(text: str, names: tuple[str, ...]) -> str:
-    """The body under the first Markdown heading whose title is in ``names``."""
-    wanted = {name.lower() for name in names}
-    body: list[str] = []
-    inside = False
-    for line in text.split("\n"):
-        if _HEADING.match(line):
-            if inside:
-                break
-            title = _HEADING.sub("", line).strip().strip("#").strip().lower()
-            inside = re.sub(r"^\d+[.)]\s*", "", title) in wanted
-        elif inside:
-            body.append(line)
-    return "\n".join(body).strip()
+    """The body under the first Markdown heading whose title is in ``names``.
+
+    ``names`` are lowercase: a title is compared without its case."""
+    lines = iter(text.split("\n"))
+    for line in lines:
+        if _HEADING.match(line) and _title(line) in names:
+            body = takewhile(lambda below: not _HEADING.match(below), lines)
+            return "\n".join(body).strip()
+    return ""

@@ -83,7 +83,7 @@ def build_prompt(events: Sequence[HistoryEvent], diffs: Mapping[str, str]) -> st
             f'date="{event.date[:10]}">\nTEXT:\n{event.text[:_MAX_TEXT]}\n'
             f"FILES: {shown}"
         )
-        if diff := diffs.get(event.source, ""):
+        if diff := diffs.get(event.source):
             parts.append(f"DIFF (excerpt):\n{diff[:_MAX_DIFF]}")
         parts.append("</event>")
     return "\n".join(parts)
@@ -122,9 +122,11 @@ def _to_fact(
     return fact
 
 
-def read_answer(answer: str, events: Sequence[HistoryEvent], origin: str) -> Distilled:
+def read_answer(
+    answer: str | None, events: Sequence[HistoryEvent], origin: str
+) -> Distilled:
     """Facts of one answer; what is not grounded in its event is refused."""
-    found = _ARRAY.search(answer or "")
+    found = _ARRAY.search(answer) if answer else None
     if not found:
         raise ValueError("the answer holds no JSON array")
     kept = Distilled()

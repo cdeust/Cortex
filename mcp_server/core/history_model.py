@@ -152,9 +152,11 @@ def render_fact(fact: HistoryFact) -> str:
     return "\n".join([*lines, f"{_HEADER} {record}"])
 
 
-def parse_fact(content: str) -> HistoryFact | None:
+def parse_fact(content: str | None) -> HistoryFact | None:
     """Inverse of ``render_fact``; None for a memory that is not such a fact."""
-    last = (content or "").rstrip().rsplit("\n", 1)[-1]
+    if not content:
+        return None
+    last = content.rstrip().split("\n")[-1]
     header, _, record = last.partition(" ")
     if header != _HEADER:
         return None

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+from dataclasses import replace
 
 import pytest
 
@@ -47,6 +48,8 @@ def _fact(quote: str, why: str = "", origin: str = "rule", **more) -> HistoryFac
         "The cafe\u0301's queue",  # the same letters, composed otherwise
         "naïve “state” never waits.",
         "non-blocking read",
+        ", so a non-blocking",  # from the mark that follows a word
+        "of naïve “",  # to the mark that opens one
     ],
 )
 def test_the_words_of_the_source_are_a_quote(quote):
@@ -111,6 +114,33 @@ def test_a_reason_nobody_wrote_is_said_to_be_unknown():
     assert "Why: reason unknown" in render_fact(fact)
 
 
+def test_the_stored_text_is_readable_and_the_same_on_every_machine():
+    fact = _fact(
+        "naïve\n “state”",
+        "it   waits",
+        when="a queue\n is shared",
+        source="pr:7",
+        paths=("src/a.py", "src/b.py"),
+    )
+    fact = replace(fact, claim="Lock  the queue", date="2026-01-05T10:00:00Z")
+    assert render_fact(fact) == (
+        "[pitfall] Lock the queue\n"
+        "Applies when: a queue is shared\n"
+        "Why: it waits\n"
+        "Source: pr:7 (2026-01-05): “naïve “state””\n"
+        "Files: src/a.py, src/b.py\n"
+        'history-fact/1 {"anchors": [], "claim": "Lock  the queue", '
+        '"date": "2026-01-05T10:00:00Z", "kind": "pitfall", "origin": "rule", '
+        '"paths": ["src/a.py", "src/b.py"], "quote": "naïve\\n “state”", '
+        '"source": "pr:7", "when": "a queue\\n is shared", "why": "it   waits"}'
+    )
+
+
+def test_a_line_with_nothing_to_say_is_left_out():
+    text = render_fact(_fact("Python 3.11 keeps the lock"))
+    assert "Applies when" not in text and "Files" not in text
+
+
 def test_a_fact_is_read_back_as_it_was_written():
     fact = _fact(
         "a “quote”\u2028 with\x85 odd ends",
@@ -120,27 +150,37 @@ def test_a_fact_is_read_back_as_it_was_written():
         anchors=(Anchor("src/a.py", 'x = "history-fact/1 {}"'),),
     )
     assert parse_fact(render_fact(fact)) == fact
+    assert parse_fact(f"{render_fact(fact)}\n\n") == fact
 
 
 def test_an_ordinary_memory_is_not_a_fact():
-    assert parse_fact("") is None
+    assert parse_fact("") is None and parse_fact(None) is None
     assert parse_fact("we decided to keep the lock") is None
 
 
+_NO_WORDS = "a fact needs a claim and a verbatim quote"
+
+
 @pytest.mark.parametrize(
-    "wrong",
+    ("wrong", "said"),
     [
-        {"kind": "rumour"},
-        {"claim": " \n"},
-        {"quote": ""},
-        {"source": "tweet:12"},
-        {"source": "commit:"},
-        {"claim": "half a character \ud83d"},
+        ({"kind": "rumour"}, "unknown fact kind: 'rumour'"),
+        ({"claim": " \n"}, _NO_WORDS),
+        ({"quote": ""}, _NO_WORDS),
+        ({"source": "tweet:12"}, "unknown source: 'tweet:12'"),
+        ({"source": "commit:"}, "unknown source: 'commit:'"),
+        ({"claim": "half a character \ud83d"}, "surrogates not allowed"),
     ],
 )
-def test_a_fact_without_kind_words_or_source_cannot_exist(wrong):
+def test_a_fact_without_kind_words_or_source_cannot_exist(wrong, said):
     whole = {
         "kind": PITFALL, "claim": "c", "quote": "q", "source": "pr:1", "date": "",
     }  # fmt: skip
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError) as refused:
         HistoryFact(**{**whole, **wrong})
+    assert str(refused.value).endswith(said)
+
+
+def test_a_document_may_have_a_colon_in_its_path():
+    fact = _fact("Keep SQLite", source="doc:docs/adr: stores.md@b1")
+    assert fact.source.endswith("stores.md@b1")

@@ -115,12 +115,14 @@ def short_title(title: str) -> str:
     return _TICKET_TAIL.sub("", _CONVENTIONAL.sub("", title)).strip() or title
 
 
-def _fact(event: HistoryEvent, kind: str, claim: str, **more: str) -> HistoryFact:
+def _fact(
+    event: HistoryEvent, kind: str, claim: str, quote: str, why: str
+) -> HistoryFact:
     return HistoryFact(
         kind=kind,
         claim=claim,
-        quote=more.get("quote") or claim,
-        why=more.get("why", ""),
+        quote=quote,
+        why=why,
         source=event.source,
         date=event.date,
         paths=event.paths,
@@ -131,8 +133,8 @@ def _from_titled(event: HistoryEvent, kind: str) -> list[HistoryFact]:
     """One fact whose claim is the event's title and whose reason is a cause."""
     found = _said(event)
     why = _cause(found[:_NEAR], found)
-    quote = next((s for s in found if _usable(s)), "") or event.title
-    return [_fact(event, kind, short_title(event.title), quote=quote, why=why)]
+    quote = next((s for s in found if _usable(s)), event.title)
+    return [_fact(event, kind, short_title(event.title), quote, why)]
 
 
 def _from_record(event: HistoryEvent) -> list[HistoryFact]:
@@ -143,8 +145,8 @@ def _from_record(event: HistoryEvent) -> list[HistoryFact]:
     context = [s for s in sentences(section(event.body, ("context",))) if _usable(s)]
     why = _first(_CAUSE, context)
     return [
-        _fact(event, DECISION, event.title or decided[0], quote=decided[0], why=why),
-        *(_fact(event, DECISION, s, why=why) for s in decided[1:_MAX_PER_EVENT]),
+        _fact(event, DECISION, event.title or decided[0], decided[0], why),
+        *(_fact(event, DECISION, s, s, why) for s in decided[1:_MAX_PER_EVENT]),
     ]
 
 
@@ -157,9 +159,9 @@ def _from_sentences(event: HistoryEvent) -> list[HistoryFact]:
             continue
         if _CHOICE.search(sentence):
             why = _cause([sentence], found[index + 1 : index + 2])
-            facts.append(_fact(event, DECISION, sentence, why=why))
+            facts.append(_fact(event, DECISION, sentence, sentence, why))
         elif _CAUSE.search(sentence):
-            facts.append(_fact(event, REASON, sentence, why=sentence))
+            facts.append(_fact(event, REASON, sentence, sentence, sentence))
     return facts[:_MAX_PER_EVENT]
 
 

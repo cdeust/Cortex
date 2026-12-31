@@ -5,7 +5,13 @@ from __future__ import annotations
 import pytest
 
 from mcp_server.core.history_model import quoted_in
-from mcp_server.core.history_text import clean_text, cleaned, is_clean, sentences
+from mcp_server.core.history_text import (
+    clean_text,
+    cleaned,
+    is_clean,
+    section,
+    sentences,
+)
 from scripts.secret_corpus import samples
 
 _CORPUS = samples()
@@ -34,9 +40,12 @@ _PEOPLE = [
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
 def test_a_people_trailer_is_dropped(trailer, newline):
     text = f"The cache was cold.\n\n{trailer}\nFixes: #12".replace("\n", newline)
-    kept = clean_text(text)
-    assert "Jane" not in kept and "Roe" not in kept
-    assert kept.startswith("The cache was cold.") and kept.endswith("Fixes: #12")
+    assert clean_text(text).split() == "The cache was cold. Fixes: #12".split()
+
+
+def test_the_line_ends_of_one_system_are_those_of_the_other():
+    assert clean_text("a title\r\n\r\nits body\r\n") == "a title\n\nits body"
+    assert clean_text("") == ""
 
 
 @pytest.mark.parametrize(
@@ -65,9 +74,8 @@ def test_a_line_about_the_change_stays(line):
     ],
 )
 def test_an_address_is_dropped_and_the_sentence_keeps_its_end(address):
-    kept = clean_text(f"Ask {address}. The cache was cold.")
-    assert "@" not in kept
-    assert kept.endswith(". The cache was cold.")
+    text = f"Ask {address}. The cache was cold."
+    assert clean_text(text) == "Ask . The cache was cold."
 
 
 @pytest.mark.parametrize(
@@ -94,8 +102,14 @@ def test_a_hidden_comment_is_dropped():
 @pytest.mark.parametrize("rule_id", sorted(_CORPUS))
 def test_a_secret_is_dropped(rule_id):
     text, secret = _CORPUS[rule_id]
-    assert secret not in cleaned(f"The token leaked.\n\n{text}")
+    kept = cleaned(f"The token leaked.\n\n{text}")
+    assert kept.startswith("The token leaked.\n") and secret not in kept
     assert not is_clean(text)
+
+
+def test_a_text_that_names_nobody_and_holds_no_secret_is_clean():
+    assert is_clean("The token leaked.")
+    assert not is_clean("Ask jane@example.com")
 
 
 def test_cleaning_twice_changes_nothing():
@@ -107,13 +121,41 @@ def test_cleaning_twice_changes_nothing():
 def test_a_sentence_is_words_of_the_text():
     text = (
         "# Title\n\nThe lock is kept,\ne.g. for v3.11. It is not blocking!\n"
-        "- first item\n- second one. With two parts\n\n```\ncode. Not Prose.\n```\n"
+        "- first item\n- second one. With two\n  parts\n\n```\ncode. Not Prose.\n```\n"
         "1. counted?  Yes"
     )
     found = sentences(text)
-    assert found[:2] == [
+    assert found == [
         "The lock is kept, e.g. for v3.11.",
         "It is not blocking!",
+        "first item",
+        "second one.",
+        "With two parts",
+        "counted?",
+        "Yes",
     ]
-    assert not any("code" in s or "Title" in s for s in found)
     assert all(quoted_in(s, text) for s in found)
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Decision",
+        "# DECISION",
+        "  ### Decision ###",
+        "## 2. Decision",
+        "## 2) decision ##",
+    ],
+)
+def test_a_section_is_what_stands_under_its_heading(heading):
+    text = (
+        f"# ADR-1\n\nDecision\n\nTo be read.\n\n{heading}\n\nKeep SQLite.\n"
+        "It is enough.\n\n### Why\n\nOne machine.\n\n## Decision\n\nAnother one."
+    )
+    assert section(text, ("decision",)) == "Keep SQLite.\nIt is enough."
+
+
+def test_a_section_that_is_not_there_is_empty():
+    text = "# Plan X\n\nThe decision is late.\n\n## Decisions\n\nNone."
+    assert section(text, ("decision",)) == ""
+    assert section(text, ("goals", "plan x")) == "The decision is late."
