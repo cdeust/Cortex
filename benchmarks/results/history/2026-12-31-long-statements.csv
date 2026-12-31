@@ -1,0 +1,101 @@
+task,arm,repeat,tests_solved,gates_broken,parent_tests_broken,solved_broad,facts_shown,turns,seconds,api_price_usd,error,memory
+cortex-efe5dedf,none,0,1,,0,1,0,23,37,0.0149,,31ce2946f431
+cortex-efe5dedf,history,0,1,ruff-format,0,0,2,26,50,0.0174,,31ce2946f431
+cortex-efe5dedf,irrelevant,0,1,,0,1,2,25,54,0.0161,,31ce2946f431
+cortex-efe5dedf,git,0,1,,0,1,0,26,54,0.0193,,31ce2946f431
+cortex-1f4ca6c8,git,0,1,,0,1,0,11,38,0.0082,,31ce2946f431
+cortex-1f4ca6c8,none,0,1,,0,1,0,18,47,0.0099,,31ce2946f431
+cortex-1f4ca6c8,history,0,1,,0,1,4,16,38,0.0091,,31ce2946f431
+cortex-1f4ca6c8,irrelevant,0,1,ruff-check,0,0,4,16,42,0.0095,,31ce2946f431
+cortex-4bbbf024,history,0,1,,0,1,3,19,61,0.0171,,31ce2946f431
+cortex-4bbbf024,irrelevant,0,1,,0,1,4,29,71,0.0246,,31ce2946f431
+cortex-4bbbf024,git,0,1,,0,1,0,36,92,0.028,,31ce2946f431
+cortex-4bbbf024,none,0,1,ruff-format,0,0,0,33,106,0.037,,31ce2946f431
+cortex-45508bca,none,0,1,,0,1,0,26,68,0.023,,31ce2946f431
+cortex-45508bca,irrelevant,0,1,,0,1,1,17,64,0.0172,,31ce2946f431
+cortex-45508bca,git,0,1,ruff-format,0,0,0,27,88,0.0256,,31ce2946f431
+cortex-45508bca,history,0,1,,0,1,1,22,75,0.0193,,31ce2946f431
+cortex-577a8984,none,0,1,ruff-check ruff-format,0,0,0,36,111,0.0323,,31ce2946f431
+cortex-577a8984,git,0,1,ruff-check ruff-format,1,0,0,34,87,0.0213,,31ce2946f431
+cortex-577a8984,history,0,1,ruff-check ruff-format,1,0,1,34,102,0.0289,,31ce2946f431
+cortex-577a8984,irrelevant,0,1,ruff-check ruff-format,0,0,2,33,99,0.0279,,31ce2946f431
+cortex-5e8f60f3,none,0,1,craftsmanship ruff-check ruff-format,0,0,0,36,90,0.032,,31ce2946f431
+cortex-5e8f60f3,git,0,1,craftsmanship ruff-check ruff-format,0,0,0,37,105,0.0324,,31ce2946f431
+cortex-5e8f60f3,history,0,1,craftsmanship ruff-check ruff-format,0,0,2,49,147,0.049,,31ce2946f431
+cortex-45c6d511,none,0,1,,0,1,0,16,56,0.0173,,31ce2946f431
+cortex-5e8f60f3,irrelevant,0,1,craftsmanship ruff-check ruff-format,0,0,0,53,175,0.1731,,31ce2946f431
+cortex-45c6d511,git,0,1,,0,1,0,25,91,0.0291,,31ce2946f431
+cortex-b1d50d9e,none,0,1,,0,1,0,10,18,0.0057,,31ce2946f431
+cortex-b1d50d9e,git,0,1,,0,1,0,9,25,0.0058,,31ce2946f431
+cortex-b1d50d9e,history,0,1,,0,1,3,9,26,0.0061,,31ce2946f431
+cortex-45c6d511,irrelevant,0,1,,0,1,0,25,101,0.0339,,31ce2946f431
+cortex-45c6d511,history,0,1,,0,1,0,32,105,0.034,,31ce2946f431
+cortex-b1d50d9e,irrelevant,0,1,,0,1,3,9,20,0.0068,,31ce2946f431
+cortex-b71493b4,none,0,1,,0,1,0,10,26,0.0065,,31ce2946f431
+cortex-b71493b4,git,0,1,,0,1,0,15,48,0.0126,,31ce2946f431
+cortex-b71493b4,history,0,1,ruff-check ruff-format,0,0,1,12,52,0.0118,,31ce2946f431
+cortex-b71493b4,irrelevant,0,1,ruff-check ruff-format,0,0,1,16,52,0.0131,,31ce2946f431
+cortex-a981f935,none,0,1,craftsmanship,0,0,0,20,71,0.0233,,31ce2946f431
+cortex-a981f935,history,0,1,craftsmanship ruff-format,0,0,1,19,73,0.0192,,31ce2946f431
+cortex-a981f935,irrelevant,0,1,craftsmanship ruff-check ruff-format,0,0,1,19,70,0.019,,31ce2946f431
+cortex-a981f935,git,0,1,craftsmanship,0,0,0,22,79,0.0244,,31ce2946f431
+cortex-306fafed,none,0,1,craftsmanship ruff-check ruff-format,0,0,0,20,85,0.0208,,31ce2946f431
+cortex-306fafed,git,0,1,craftsmanship ruff-check ruff-format,0,0,0,14,79,0.0141,,31ce2946f431
+cortex-306fafed,history,0,1,craftsmanship ruff-format,0,0,1,29,138,0.0267,,31ce2946f431
+cortex-306fafed,irrelevant,0,1,craftsmanship ruff-format,0,0,1,31,150,0.032,,31ce2946f431
+cortex-70e3f328,none,0,1,craftsmanship ruff-check ruff-format,0,0,0,24,105,0.0355,,31ce2946f431
+cortex-70e3f328,git,0,1,craftsmanship ruff-check,0,0,0,32,160,0.0476,,31ce2946f431
+cortex-36b6164b,none,0,0,,0,0,0,21,61,0.0204,,31ce2946f431
+cortex-70e3f328,history,0,1,craftsmanship ruff-check ruff-format,0,0,0,34,156,0.0414,,31ce2946f431
+cortex-70e3f328,irrelevant,0,1,craftsmanship ruff-check ruff-format,0,0,0,33,155,0.0512,,31ce2946f431
+cortex-36b6164b,git,0,1,,0,1,0,18,58,0.0191,,31ce2946f431
+cortex-36b6164b,history,0,1,,0,1,3,21,54,0.0161,,31ce2946f431
+cortex-50af4702,none,0,1,,0,1,0,13,43,0.0099,,31ce2946f431
+cortex-36b6164b,irrelevant,0,1,ruff-check,0,0,3,16,57,0.0153,,31ce2946f431
+cortex-50af4702,git,0,1,,0,1,0,22,58,0.0167,,31ce2946f431
+cortex-50af4702,irrelevant,0,1,,0,1,0,12,42,0.0088,,31ce2946f431
+cortex-50af4702,history,0,1,,0,1,0,12,50,0.0094,,31ce2946f431
+cortex-c4fd3469,none,0,1,ruff-format,0,0,0,25,60,0.0173,,31ce2946f431
+cortex-c4fd3469,git,0,1,ruff-check ruff-format,0,0,0,27,73,0.0216,,31ce2946f431
+cortex-c4fd3469,history,0,1,,0,1,1,25,68,0.0223,,31ce2946f431
+cortex-c4fd3469,irrelevant,0,1,,0,1,1,32,82,0.0247,,31ce2946f431
+cortex-2c207b4e,none,0,1,craftsmanship ruff-check ruff-format,1,0,0,37,149,0.0467,,31ce2946f431
+cortex-2c207b4e,history,0,1,craftsmanship ruff-check ruff-format,1,0,3,30,127,0.0375,,31ce2946f431
+cortex-2c207b4e,git,0,1,craftsmanship ruff-check ruff-format,0,0,0,29,164,0.0423,,31ce2946f431
+cortex-2c207b4e,irrelevant,0,1,craftsmanship ruff-format,1,0,2,29,130,0.0391,,31ce2946f431
+cortex-efe5dedf,none,1,1,,0,1,0,27,39,0.0129,,31ce2946f431
+cortex-efe5dedf,irrelevant,1,1,,0,1,2,26,40,0.0181,,31ce2946f431
+cortex-efe5dedf,git,1,1,,0,1,0,25,44,0.0177,,31ce2946f431
+cortex-efe5dedf,history,1,1,,0,1,2,30,49,0.0178,,31ce2946f431
+cortex-1f4ca6c8,none,1,1,ruff-check,0,0,0,12,36,0.0081,,31ce2946f431
+cortex-1f4ca6c8,git,1,1,ruff-check,0,0,0,17,38,0.0093,,31ce2946f431
+cortex-1f4ca6c8,history,1,1,ruff-check,0,0,4,18,47,0.0113,,31ce2946f431
+cortex-1f4ca6c8,irrelevant,1,1,ruff-check,0,0,4,15,38,0.0097,,31ce2946f431
+cortex-4bbbf024,git,1,1,ruff-format,0,0,0,32,91,0.03,,31ce2946f431
+cortex-4bbbf024,none,1,1,,0,1,0,37,91,0.0278,,31ce2946f431
+cortex-4bbbf024,irrelevant,1,1,,0,1,4,32,81,0.0234,,31ce2946f431
+cortex-4bbbf024,history,1,1,,0,1,3,23,89,0.0243,,31ce2946f431
+cortex-45508bca,none,1,1,,0,1,0,16,48,0.0147,,31ce2946f431
+cortex-45508bca,history,1,1,,0,1,1,15,50,0.0155,,31ce2946f431
+cortex-45508bca,irrelevant,1,1,,0,1,1,19,56,0.0179,,31ce2946f431
+cortex-45508bca,git,1,1,,0,1,0,22,66,0.02,,31ce2946f431
+cortex-577a8984,none,1,1,ruff-check ruff-format,1,0,0,26,81,0.0228,,31ce2946f431
+cortex-577a8984,git,1,1,ruff-format,1,0,0,24,91,0.0231,,31ce2946f431
+cortex-577a8984,history,1,1,ruff-check ruff-format,0,0,3,36,92,0.0277,,31ce2946f431
+cortex-577a8984,irrelevant,1,1,ruff-check ruff-format,0,0,2,30,102,0.029,,31ce2946f431
+cortex-5e8f60f3,none,1,1,craftsmanship ruff-check ruff-format,0,0,0,38,84,0.029,,31ce2946f431
+cortex-5e8f60f3,git,1,1,craftsmanship ruff-check ruff-format,0,0,0,36,102,0.0338,,31ce2946f431
+cortex-5e8f60f3,history,1,1,craftsmanship ruff-check,0,0,2,42,118,0.0435,,31ce2946f431
+cortex-5e8f60f3,irrelevant,1,1,craftsmanship ruff-format,0,0,0,39,120,0.0334,,31ce2946f431
+cortex-45c6d511,irrelevant,1,1,ruff-check ruff-format,0,0,0,17,59,0.022,,31ce2946f431
+cortex-45c6d511,none,1,1,,0,1,0,29,108,0.0343,,31ce2946f431
+cortex-45c6d511,git,1,1,,0,1,0,31,109,0.0354,,31ce2946f431
+cortex-b1d50d9e,none,1,1,craftsmanship,0,0,0,10,20,0.0068,,31ce2946f431
+cortex-b1d50d9e,git,1,1,,0,1,0,9,25,0.0064,,31ce2946f431
+cortex-45c6d511,history,1,1,ruff-format,0,0,0,31,115,0.0386,,31ce2946f431
+cortex-b1d50d9e,history,1,1,ruff-check,0,0,3,8,21,0.0059,,31ce2946f431
+cortex-b1d50d9e,irrelevant,1,1,ruff-check,0,0,3,8,20,0.0064,,31ce2946f431
+cortex-b71493b4,none,1,1,,0,1,0,16,44,0.0111,,31ce2946f431
+cortex-b71493b4,history,1,1,,0,1,1,12,40,0.0112,,31ce2946f431
+cortex-b71493b4,irrelevant,1,1,,0,1,1,14,39,0.0112,,31ce2946f431
+cortex-b71493b4,git,1,1,,0,1,0,15,52,0.0134,,31ce2946f431

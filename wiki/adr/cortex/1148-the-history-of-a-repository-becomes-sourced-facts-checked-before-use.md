@@ -26,14 +26,14 @@ Three papers fixed the design before any code. None compares a memory with plain
 
 1. **A fact is one of three kinds** (`decision`, `pitfall`, `reason`) and carries the exact words it rests on (`quote`) and, when the author wrote one, the exact words of its reason (`why`). Words that are not in the source refuse the fact, whoever wrote it. A reason nobody wrote is "reason unknown".
 2. **Two readers.** Rules (no model) read every event. An agent, `scripts/history_distill.py`, reads better and is optional: it runs on the user's own `claude` command, before any recall, and its facts pass the same refusal. An event an agent read speaks through that agent only.
-3. **The check runs at each recall**, on the working tree: the source opens, a source commit is still reachable from HEAD, a document still says it in the working tree, the quoted words are in it, no later commit reverted it, a file it is about exists, a line it wrote is still there. `holds` and `source_only` are shown; `changed`, `gone`, `superseded` and `broken` are withheld and counted.
-4. **Recall is deterministic and local**: TF-IDF closeness and file names, no model, no network. Under a closeness of 0.15, or with one shared word only, the answer is silence. A source gives one fact per answer.
+3. **The check runs at each recall**, on the working tree: the source opens, a source commit is still reachable from HEAD, a document still says it in the working tree, the quoted words are in it, no later commit reverted it, a file it is about exists, a line it wrote is still there. `holds` and `source_only` are shown. `changed` (the line it wrote was rewritten) is shown with the words "may be outdated", because such a fact is still true four times in five (measured below). `dropped` (the document no longer says it), `gone`, `superseded` and `broken` are withheld and counted.
+4. **Recall is deterministic and local**: TF-IDF closeness and file names, no model, no network. Under a closeness of 0.15, or with one shared word only, the answer is silence. A source gives one fact per answer. For a file that is opened the bound is 0.08, and words are weighed among all the facts of the ledger.
 5. **Facts live in their own files**, `methodology/history/<project>/`, not in the memory store: consolidation rewrites the text of a memory, and an ordinary recall would show a fact unchecked. Deleting the folder forgets the history. A team shares the two files a ledger is built from, the agent's facts and the ticket export: `ingest_history` rebuilds the ledger from them on each workstation, without a model.
 6. **Two ways to an agent**: the tool `recall_history`, and the hook `history_context`, which adds the facts that apply to a prompt and those about a file the agent opens.
 7. **Nothing later than a given date is read** when `before` is set: commits, documents at that commit, tickets neither created nor updated later. This is what makes the measure below possible.
 8. **The measure** (`benchmarks/history/PROTOCOL.md`): the last six months of a repository are hidden; the memory is judged on the bugs and decisions it announced, on its false announcements, and on the coding tasks an agent solves with and without it. Cortex serves for tuning; the result comes from repositories frozen before the first run.
 
-Bounds chosen, not measured: 100 records per ledger file, 3 facts per prompt, 2 per opened file, 5 candidates checked per fact asked, 8 files and 3 anchors per fact, 4 companions per file, 20 sessions kept in the hook's state.
+Bounds chosen, not measured: 100 records per ledger file, 3 facts per prompt, 5 candidates checked per fact asked, 8 files and 3 anchors per fact, 4 companions per file, 20 sessions kept in the hook's state. One fact per opened file is measured below. For the comparison of agents: 80 % power, 4 runs at once (the plan's owner also uses it), 60 turns and 0.5 USD at most per run, 1 800 s before a run counts as hung, 900 s for the broad judgement and 540 s for the tests of the task; the linter comes from the CI pin of the parent tree when its lock file has none. A patch is solved *broadly* when the tests of the fix pass, no test of the parent tree that touches the same files breaks, and no gate the real commit passes is broken.
 
 ## Measures
 
@@ -57,6 +57,29 @@ The six months after the cut, hidden from the reader (`benchmarks/history/announ
 
 - Files: the 20 code files repaired most before the cut were all repaired again. They are touched by 41 % of the 209 hidden repairs, against 12 % for 20 files at random. The 20 most changed files do nearly as well (39 %): the list is worth its reasons and sources, not its accuracy.
 - Mechanism, by a model that judges blind and must quote both texts: 7 of 60 hidden repairs and 2 of 25 hidden decisions were announced; with the facts of another event, 1 of 144. Of 380 facts shown, 14 state the mechanism, 212 are about the same area and 154 about something else. Exact announcement is rare, and most facts shown are not announcements.
+
+What an agent is shown, measured on the past only (`benchmarks/history/replay.py`, `run_shown.py`, `still_true.py`; 2026-12-31):
+
+- 57 facts whose line was rewritten were read again against the present code: 37 hold, 9 do not, 11 cannot be told. That is 80 % true [67, 89] of the 46 that can be told, so they are shown with a warning.
+- 146 repairs older than the cut were replayed, each with only what came before it. When the file is opened, the first rule showed the cause of none. The new one shows it for 5 of 79 where it was chosen, then for 2 of 67 [0.8, 10.2 %] on the rest, in 36 facts. Two against none is within chance.
+- Only 16 of the 146 repairs have an earlier fact that states their cause. No ranking can go above that.
+
+The coding tasks, first results on this repository (`benchmarks/history/agents/`; runs in `benchmarks/results/history/`). A small model, 15 tasks from after the cut stated as a short ticket, 2 runs per arm, the endpoint fixed before the first run:
+
+| arm | tests of the fix pass | solved broadly | runs shown a fact |
+|---|---|---|---|
+| no memory | 11 of 30 | 3 of 30 | 0 |
+| `git log` and tickets | 12 of 30 | 8 of 30 | 0 |
+| this memory | 11 of 30 | 7 of 30 | 12 |
+| facts of another subject | 10 of 30 | 5 of 30 | 12 |
+
+- **This memory against `git log`: -0.033 [-0.167, +0.100]. No gain is shown.** With 15 tasks only a difference near 0.21 would have been seen, so an effect is not excluded either.
+- Against no memory: 0.000 [-0.133, +0.133] on the tests, +0.133 [-0.033, +0.333] broadly. Most of the broad difference is the linter: without it, 8 against 7.
+- No fact shown changed the code in any of the 55 runs of this arm (30 short, 25 with the longer first statement). One reader found 1 fact of 13 to the point, 4 near it, 8 beside it.
+- Of the 44 patches that pass the tests of the fix, 21 are not solved broadly: 20 break a gate of the repository (size bounds, format, linter), 8 of those also break an older test, and 1 breaks only an older test. The memory held no fact on the size bounds and two on the linter.
+- `seed_project` was not compared: without its embedding model, which this machine cannot download, its recall would have been judged unfairly.
+
+**Result for the decision:** the hook stays undeclared, and no gain in coding tasks may be claimed for this memory. The final comparison on the frozen repositories is not started on this version: it would spend the runs to confirm an absence.
 
 These numbers come from the repository used for tuning. They are not the result the protocol asks for.
 

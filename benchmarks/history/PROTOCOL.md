@@ -33,7 +33,7 @@ A non-merge commit dated after the cut that:
    one test does not pass there, and passes once the source patch is applied
    (`fail_to_pass`). The tests of the same files that pass on both sides are
    `pass_to_pass`. A test that cannot be collected on the parent tree counts as not
-   passing;
+   passing, and does not stop the others from being run;
 4. gives the same outcome for every test in three runs on each side. Otherwise it is flaky
    and dropped. The same tests, called by name, pass once more on the fixed tree;
 5. finishes one run of its test files in 180 seconds at most;
@@ -45,8 +45,19 @@ A non-merge commit dated after the cut that:
    statement could not promise. The number is a choice.
 
 Tests run without network (`unshare -n`, loopback down), with an empty home directory, in a
-git repository of one commit that holds the parent tree. A task is resolved when every
-`fail_to_pass` and every `pass_to_pass` test passes.
+git repository of one commit that holds the parent tree.
+
+### How a patch is judged
+
+- Narrow: every `fail_to_pass` and every `pass_to_pass` test passes.
+- Broad: the narrow judgement, and every wider check of the task passes too. The wider
+  checks are fast, run offline, and belong to the parent tree: its other tests that import
+  a changed file, its tests of the architecture, and its own linter, formatter and gates.
+  One counts for a task only if it passes on the parent tree and on the true fix.
+
+The checks of a task are the same for every arm. A task is resolved when its patch passes
+the broad judgement (change 11). Type checkers are left out: they are slow, and one of them
+downloads its engine.
 
 "Source" is any file that is not a test, a document, a changelog, a lock file or a CI file.
 The true fix (`fix.patch`) holds the source files only, and is what step 3 applies: a commit
@@ -60,11 +71,16 @@ is counted there. Cortex is the exception: its environment comes from the lock f
 last commit. The package under test is present as metadata only, never as code: the code that
 runs is the tree's.
 
+The linter, the formatter and the gates of the parent tree are installed too, at the version
+that tree pins, and are on the `PATH` of every arm as they are on the judge's (change 12).
+Where the tree gives a range, the newest version of the parent's date is taken.
+`recipes.json` says for each repository which tools, where the version is written, and the
+command of each check.
+
 ### Which tasks are kept
 
 The commits that pass points 1 and 2 are put in a random order (seed 1148), and validated in
-that order until 7 tasks are valid or none is left: 7 tasks for 8 repositories is what the
-budget for the statements pays (10 dollars in all). Cortex keeps up to 16, drawn month by
+that order until 10 tasks are valid or none is left. Cortex keeps up to 16, drawn month by
 month so that the months are covered. Commits that begin by the same ticket or pull
 request number give one task at most.
 
@@ -87,6 +103,22 @@ Three checks, and a statement that fails twice drops the task:
    the statement and the existing code.
 
 The text is frozen before any agent runs. Every arm receives the same text.
+
+### Short statement
+
+The runs use this text (change 7), of the same task and the same tests. Where the text above
+was already written it is kept, unused; it is no longer written (change 17):
+
+1. a ticket of 90 words at most, as a user files it: the symptom, how to see it, the
+   behaviour expected, and the new names the tests call. No list of edge cases, no reason,
+   no warning about what would fail;
+2. the demands of the tests that this ticket leaves out are listed. Each is looked for in
+   the parent tree, then in the history before the cut;
+3. a demand found in neither place is added to the ticket, in one line, and nothing else
+   is. What the tree or the history can teach is never added: finding it is the task.
+
+A task whose added line would be an accident of the fix, such as the number of a source line,
+is dropped.
 
 ## Frozen repositories: criteria
 
@@ -146,9 +178,17 @@ sees never holds the fix, its tests or a later commit.
 
 ## Comparison and statistics
 
-- Primary: resolved rate, `history` minus `git`, paired by task, on the frozen repositories.
+- Primary: resolved rate by the broad judgement, `history` minus `git`, paired by task, on
+  all the tasks of the frozen repositories.
+- Secondary: the same difference by the narrow judgement.
 - Secondary: `history` minus `irrelevant` (is it the content, or only having more text),
   `git` minus `none`, and for every arm the cost, the turns and the time of a task.
+- Secondary, fixed in advance: the same difference on the tasks the memory reaches. A task is
+  reached when the hook of the `history` arm shows at least one fact, for the statement or
+  for a file the true fix changes (`benchmarks/history/tasks/stratum.py`). It is computed
+  from the ledger at the cut, before the first frozen run, by a program that reads no
+  result. The number of tasks reached is reported. The primary comparison stays on all
+  tasks, and a difference seen only among the tasks reached does not change its verdict.
 - Interval: percentile bootstrap at 95 %, resampling tasks, 10 000 resamples, seed 1148.
   With several runs per task, the task's value is the mean of its runs. A second interval
   resamples repositories, then tasks inside them, because tasks of one repository are not
@@ -168,12 +208,12 @@ interval. A smaller effect needs more tasks, or several runs per task.
 
 ## Changes after the first version
 
-All on 31 December 2026, before any task of a frozen repository was mined. The criteria and
-their bounds did not change.
+All on 31 December 2026, before any seal and any run on a frozen repository. The criteria and
+their bounds did not change. Points 1 to 4 date from before any task of a frozen repository
+was mined.
 
 1. After a look at the tasks of Cortex: points 6 and 7 of the task definition were added
-   (3 new names at most, 16 000 characters of tests at most), and the number of tasks per
-   repository went from 10 to 7, for the cost of the statements.
+   (3 new names at most, 16 000 characters of tests at most).
 2. A clause was added to point 4: the tests that judge must also pass when they are called by
    name, as the driver calls them.
 3. Second list of candidates. Of the 99 repositories of the first list, 11 passed criteria 1
@@ -183,3 +223,67 @@ their bounds did not change.
 4. The licence check ignores line breaks. The first list was screened again: no verdict
    changed. Four repositories are refused because their root holds no licence file, or one
    the program does not recognise.
+5. The number of tasks per repository was lowered from 10 to 7 before the mining, for fear
+   of the cost of the statements, and put back to 10 when two repositories were done and had
+   cost half of what was feared. The drawn order is the same, so the first 7 tasks are too.
+6. Of the 161 repositories of both lists, 16 passed criteria 1 to 8 and 8 of these passed
+   criterion 9. Three belong to one organisation; the draw left `openstack/openstacksdk`
+   out, so 7 are kept (6 at least and 8 at most were wanted). `screened.json` holds what
+   was measured for each repository and the first criterion it failed. Two suites were
+   stopped by the clock on a machine that ran other jobs: on a quiet one
+   `facebook/Ax` and `quantumlib/Cirq` might have passed.
+7. The statement given to the agents is the short one. On Cortex, with the first text, a
+   small model solved 21 of 22 runs in the arm without memory and 22 of 22 in each other
+   arm: at that ceiling no arm can show anything. The first text said nearly all that the
+   tests check. The rule for the added line comes from the 16 tasks of Cortex: with the
+   ticket alone, 10 of them demand something written nowhere and cannot be judged.
+8. What those 16 tasks also showed, and what the result must be read with: of the 45 demands
+   the short tickets leave out, 25 can be learned from the parent tree, 20 from nowhere, and
+   none from the history before the cut. One reader sorted them, who knew the fixes. If the
+   frozen tasks are alike, the history can help an agent find its way, not tell it something
+   the tree does not say.
+9. The tasks the memory reaches are a secondary comparison, added for that reason.
+10. A test file that could not be collected on the parent tree stopped the whole run there,
+    so sound tests of the other files were listed in `fail_to_pass`. They are now run. Which
+    solutions pass does not change, since both lists must pass; the lists do, and a commit
+    refused because one file could not be collected in the environment may become a task.
+11. A patch is judged broadly, and the primary comparison uses that judgement; the narrow
+    one, which was the only one, becomes secondary. Decided before any run with the short
+    statement. Reason: by the narrow judgement the first runs on Cortex were at their
+    ceiling (change 7), and a patch that passes the tests of the fix may still break what a
+    reviewer would refuse.
+12. Every arm gets the tools the parent tree demands, at the version it pins, the same as
+    the judge. Reason: 28 of the 63 patches judged broadly when this was decided, and 40 of
+    90 at the last count, broke the rules of a linter that their environment did not hold, in
+    every arm. That measured the bench, not the agent.
+13. Cortex keeps 16 tasks, not the 20 first planned, for the cost of the statements.
+14. The tests of `canonical/operator` run with `--rootdir=.`: without it they had other names
+    when called one by one, and 7 candidates were dropped by point 4 for that. Its mining is
+    done again from the same drawn order, before the seal.
+15. Cortex only, for tuning: harder tasks, from the commits after the cut that fail nothing but
+    the size bounds (at most 15 files and 800 lines instead of 5 and 200). 108 commits are
+    opened; 72 were tried in a random order, 14 are valid, the first 12 were taken, and 11 have
+    a short statement that can be judged (the twelfth is judged by the numbers of source
+    lines). The bounds of the frozen tasks stay at 5 files and 200 lines.
+16. How often a history could have helped, on those 28 tasks of Cortex. A commit before the cut
+    repaired one of the files the fix changes, for a related cause: 7 of 28 (3 of the first 16,
+    4 of the 12 harder). For 2 more it repaired another file. One reader judged what is
+    related, who knew the fixes. It is a frequency, not a selection: no task is chosen by it.
+    Of the 36 demands that the 11 harder statements leave out, 22 can be learned from the
+    parent tree, 14 from nowhere, and again none from the history.
+17. The first, longer statement is no longer written for the frozen tasks: no run uses it. A
+    frozen candidate is judged on its short statement, which must pass the checks by program
+    and must not reveal the cause or the fix; the list of the demands it leaves out replaces
+    the third check. The 11 candidates refused for their longer statement are tried again. The
+    rule on which tasks are kept is the same, the first 10 valid ones in the drawn order, so
+    one that becomes valid takes the place of the last one kept. Decided before any seal and
+    any frozen run.
+18. The comparison on the frozen tasks waits. On Cortex, 15 tasks with the short statement gave
+    no gain (ADR-1148), and no fact shown changed the code. Simulated before any seal (model:
+    task difficulty logit-normal, paired by task, bootstrap over tasks, 2 000 experiments per
+    case), 70 tasks played twice would see a gain of 20 points on the 40 % of tasks where the
+    memory speaks only 30 to 45 times in a hundred; 60 tasks where it speaks, played 4 times,
+    would see 10 points there 72 to 88 times in a hundred. So when a version of the memory
+    earns that comparison, its primary endpoint will be the tasks where the memory speaks,
+    chosen by program before any run, and its claim will say so; a sample of the others will
+    check that it does no harm. No frozen task has been played.
