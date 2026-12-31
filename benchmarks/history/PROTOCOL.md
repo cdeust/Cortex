@@ -172,6 +172,7 @@ hold one ref, no unreachable object, and no commit dated after the cut.
 | `git` | the history up to the cut, then one commit that brings the tree to the parent tree |
 | `history` | `git`, plus the history memory read on the same history |
 | `irrelevant` | `git`, plus a memory of the same format filled with facts that belong to other tasks |
+| `cortex` | `git`, plus the installed product (point 19 of the changes; Cortex only) |
 
 Same model, same statement, same limits, same tools apart from the memory. The tree an agent
 sees never holds the fix, its tests or a later commit.
@@ -287,3 +288,35 @@ was mined.
     earns that comparison, its primary endpoint will be the tasks where the memory speaks,
     chosen by program before any run, and its claim will say so; a sample of the others will
     check that it does no harm. No frozen task has been played.
+19. 2026-12-31, before any scored run of it: a fifth arm, `cortex`, on Cortex only. The brief
+    asked for the installed product and no arm had it: `history` is a hook the plugin does not
+    declare. `cortex` is `git` plus the plugin as released (v4.24.0), with the hooks, MCP
+    server, tools and skills its manifest declares, its own PostgreSQL with pgvector, its
+    embedding model and its reranker. `agents/cortex_install.sh` installs it once as a user
+    does and fills it by `seed_project` on the tree at the cut; nothing else is stored.
+    - Primary: `cortex` minus `git`, broad judgement, the 15 tasks with the short statement,
+      2 repeats, the same bootstrap over tasks. Secondary: the narrow judgement; `cortex`
+      minus `none`; turns; cost; the tasks where Cortex put something in front of the agent
+      after the start of the session (at the start it always does), and those where the
+      agent called one of its tools. None of the secondary ones decides anything.
+    - Same model, limits, prompt, judge and rule for technical failures as the other arms. No
+      threshold, arm, task or version changes after the first scored run.
+    - A run counts only if, just before it, the real embedding model and the reranker load and
+      every memory has a vector, and if the server is connected, says at the start that it is
+      ready on PostgreSQL with semantic search, and never says that it went on without a
+      model. Otherwise it is a technical failure: played again once, then counted as not
+      solved. Every run starts from the same store and none sees what another wrote.
+    - A hook of the product that refuses a call, or that runs out of its own time, is recorded
+      and is not a failure: a user gets the same. The first try-out took a refusal for one;
+      corrected before any scored run. The try-outs, 4 runs, used a task outside the 15.
+    - What differs from a user's machine: Cortex's processes have a loopback and no network;
+      they run as the ordinary user who installed it, since PostgreSQL refuses root, while the
+      client is root as in every arm; they do not get the variables of the project's own tests,
+      one of which selects another store; the agent cannot read the plugin's source, which
+      is later than the cut and holds the fixes; sub-agents are off and no session is kept on
+      disk, as in every arm, so the plugin's agent and what it draws from past sessions
+      are out.
+    - Limits: the 30 runs of `git` and of `none` are those of 2026-12-31, not played again side
+      by side. The release is of 2026-11-11: its tools and their descriptions are later than
+      the cut, its memories are not. The memories were stored minutes before the runs, not in
+      June. With 15 tasks only a large difference can be seen.

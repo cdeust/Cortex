@@ -4,7 +4,8 @@
 - ``git``: the real history up to the cut date, one commit that brings the tree
   to the task's base, and the tickets as text files;
 - ``history``: exactly ``git``, plus the history memory through its hook;
-- ``irrelevant``: exactly ``history``, with the facts of other tasks.
+- ``irrelevant``: exactly ``history``, with the facts of other tasks;
+- ``cortex``: exactly ``git``, plus the installed product (``cortex_arm.py``).
 
 Everything else is equal: same prompt, same options, same settings file. An arm
 without a memory has a hook too; it says nothing.
@@ -22,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from benchmarks.history.agents.arm_hook import OTHERS
+from benchmarks.history.agents.cortex_arm import Installed, add_cortex
 from benchmarks.history.agents.memory import Memory, place_ledger
 from benchmarks.history.agents.sandbox import HERE, PRIVATE, REPO, TICKETS, Bind
 from benchmarks.history.agents.tasks import Repo, Task
@@ -58,6 +60,7 @@ class Setup:
     memory: Memory
     tickets: Path | None  # text files, one per ticket
     ruff: Path | None = None  # the store of ``linter.py``
+    installed: Installed | None = None  # what the arm ``cortex`` adds
 
 
 @dataclass(frozen=True)
@@ -67,6 +70,7 @@ class Workspace:
     tree: Path
     private: Path
     binds: tuple[Bind, ...]
+    start: tuple[str, ...] = ()  # what starts the client; none: it starts alone
 
 
 def _commit_base(tree: Path, task: Task, message: str) -> None:
@@ -125,11 +129,19 @@ def irrelevant(setup: Setup, task: Task, folder: Path) -> Workspace:
     return made
 
 
+def cortex(setup: Setup, task: Task, folder: Path) -> Workspace:
+    if setup.installed is None:
+        raise ValueError("the arm cortex needs --installed")
+    names = iter(setup.repo.suite.env_vars)
+    return add_cortex(git(setup, task, folder), setup.installed, names)
+
+
 ARMS: dict[str, Callable[[Setup, Task, Path], Workspace]] = {
     "none": none,
     "git": git,
     "history": history,
     "irrelevant": irrelevant,
+    "cortex": cortex,
 }
 
 

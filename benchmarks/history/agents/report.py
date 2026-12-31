@@ -55,6 +55,8 @@ COMPARISONS = (
     ("history", "none"),
     ("history", "irrelevant"),
     ("git", "none"),
+    ("cortex", "git"),
+    ("cortex", "none"),
 )
 
 
@@ -87,8 +89,28 @@ def per_arm(rows: Sequence[Row]) -> dict[str, dict[str, Any]]:
             "shown_a_fact": sum(
                 any("source" in shown for shown in row["shown"]) for row in mine
             ),
+            **_product(mine),
         }
     return table
+
+
+def _product(rows: Sequence[Row]) -> dict[str, Any]:
+    """In the arm of the installed product, the tasks it spoke on and was asked on.
+
+    At the start of a session it always speaks: that is not counted."""
+    uses = [(row["task"], row["cortex"]) for row in rows if row.get("cortex")]
+    if not uses:
+        return {}
+    spoke = [
+        task
+        for task, use in uses
+        if any(h["injected"] and h["event"] != "SessionStart" for h in use["hooks"])
+    ]
+    asked = [task for task, use in uses if use["calls"]]
+    return {
+        "spoke_after_the_start": [len(spoke), sorted(set(spoke))],
+        "was_asked": [len(asked), sorted(set(asked))],
+    }
 
 
 def _median(rows: Sequence[Row], key: str) -> float | None:

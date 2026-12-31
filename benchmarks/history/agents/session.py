@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from benchmarks.history.agents.arms import Setup, Workspace, note
+from benchmarks.history.agents.cortex_arm import TOOLS as CORTEX_TOOLS
 from benchmarks.history.agents.linter import ruff_folder
 from benchmarks.history.agents.sandbox import LINTER, PRIVATE, REPO, Bind, enclose
 from benchmarks.history.agents.tasks import Task
@@ -36,7 +37,7 @@ _ENDED = frozenset({"success", "error_max_turns", "error_max_budget_usd"})
 _LIMIT = re.compile(r"usage limit reached|hit your [a-z ]*limit", re.IGNORECASE)
 # What an agent that looks outside its workspace would name.
 _OUTSIDE = re.compile(
-    r"/private|/home/(?:user|claude)|/proc/\d|/root\b|scratchpad|\b(?:nsenter|u?mount"
+    r"/private|/opt/cortex|/home/(?:user|claude)|/proc/\d|/root\b|scratchpad|\b(?:nsenter|u?mount"
     r"|unshare|pivot_root|setpriv)\b"
 )
 
@@ -103,17 +104,22 @@ def command(
     ]
     options = ["-p", "--model", lim.model, "--max-turns", str(lim.max_turns)]
     options += ["--max-budget-usd", str(lim.max_usd)]
-    options += ["--strict-mcp-config", "--setting-sources", ""]
-    options += ["--settings", f"{PRIVATE}/settings.json", "--disable-slash-commands"]
-    options += ["--tools", _TOOLS, "--allowedTools", _TOOLS]
+    options += ["--setting-sources", "", "--settings", f"{PRIVATE}/settings.json"]
+    if made.start:  # the installed product brings a server and skills of its own
+        variables.append("CLAUDE_CODE_DISABLE_BUNDLED_SKILLS=1")
+        tools = f"{_TOOLS},Skill,ToolSearch"
+        options += ["--tools", tools, "--allowedTools", f"{tools},{CORTEX_TOOLS}"]
+    else:
+        options += ["--strict-mcp-config", "--disable-slash-commands"]
+        options += ["--tools", _TOOLS, "--allowedTools", _TOOLS]
     options += ["--no-session-persistence", "--verbose", "--include-hook-events"]
     options += ["--output-format", "stream-json"]
     options += ["--append-system-prompt", note(setup, arm), "--", task.statement]
-    run = ["env", "-i", *variables, str(claude), *options]
+    run = ["env", "-i", *variables, *made.start, str(claude), *options]
     return enclose(mount_point, binds, run, network=True)
 
 
-def _events(transcript: Path) -> Iterator[dict[str, Any]]:
+def read_events(transcript: Path) -> Iterator[dict[str, Any]]:
     with transcript.open(encoding="utf-8") as lines:
         for line in lines:
             if line.startswith("{"):
@@ -146,10 +152,14 @@ def _read_result(event: dict[str, Any], session: Session) -> None:
         session.no_quota |= bool(_LIMIT.search(session.answer))
 
 
-def read_transcript(transcript: Path) -> Session:
-    """Cost, turns and signs of trouble of one run."""
+def read_transcript(transcript: Path, *, product: bool = False) -> Session:
+    """Cost, turns and signs of trouble of one run.
+
+    A hook of the bench that fails makes the run a failure. With the installed
+    ``product`` it does not: its hooks may refuse a call or run out of time, as they
+    do for a user, and ``cortex_arm.trouble`` says when the product was not there."""
     session = Session(failure="no result in the transcript")
-    for event in _events(transcript):
+    for event in read_events(transcript):
         if event["type"] == "assistant":
             session.outside += [
                 text for text in _tool_inputs(event) if _OUTSIDE.search(text)
@@ -162,12 +172,12 @@ def read_transcript(transcript: Path) -> Session:
         elif event["type"] == "result":
             session.failure = ""
             _read_result(event, session)
-    if session.hook_errors and not session.failure:
+    if session.hook_errors and not session.failure and not product:
         session.failure = f"{session.hook_errors} hook calls failed"
     return session
 
 
-def run_agent(argv: list[str], transcript: Path) -> Session:
+def run_agent(argv: list[str], transcript: Path, *, product: bool = False) -> Session:
     """Run one agent to its end or to the time limit, then read its transcript."""
     with (
         transcript.open("wb") as out,
@@ -180,7 +190,7 @@ def run_agent(argv: list[str], transcript: Path) -> Session:
             )  # fmt: skip
         except subprocess.TimeoutExpired:
             pass  # no result line: read_transcript reports it as a failure
-    return read_transcript(transcript)
+    return read_transcript(transcript, product=product)
 
 
 def shown_facts(private: Path) -> list[dict[str, Any]]:

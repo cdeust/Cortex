@@ -151,3 +151,17 @@ def test_several_repositories_get_a_second_and_wider_interval():
 
 def test_only_arms_that_were_played_are_compared():
     assert list(summary(_twelve(9, 3))["comparisons"]) == ["history - git"]
+
+
+def test_what_the_installed_product_says_at_every_start_is_not_counted():
+    start = {"event": "SessionStart", "injected": "the memories"}
+    refusal = {"event": "PreToolUse", "injected": "BLOCKED"}
+    rows = [
+        _row("a", "cortex", True, cortex={"hooks": [start, refusal], "calls": []}),
+        _row("b", "cortex", True, cortex={"hooks": [start], "calls": [{"tool": "x"}]}),
+        _row("b", "git", True, cortex=None),
+    ]
+    table = per_arm(rows)
+    assert table["cortex"]["spoke_after_the_start"] == [1, ["a"]]
+    assert table["cortex"]["was_asked"] == [1, ["b"]]
+    assert "was_asked" not in table["git"]
