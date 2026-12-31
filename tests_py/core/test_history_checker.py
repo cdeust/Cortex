@@ -53,6 +53,7 @@ class _Repository:
             _RECORD: _KEPT,
         }
     )
+    removals: dict[str, set[str]] = field(default_factory=dict)
     asked: Counter[str] = field(default_factory=Counter)
 
     def _answer(self, question: str, root: str, rev: str = "HEAD") -> None:
@@ -78,6 +79,10 @@ class _Repository:
     def read_reverts(self, root: str, rev: str) -> dict[str, str]:
         self._answer("reverts", root, rev)
         return self.reverts
+
+    def removed_files(self, root: str, sha: str) -> frozenset[str]:
+        self._answer(f"removed {sha}", root)
+        return frozenset(self.removals.get(sha, ()))
 
     def read_tree_file(self, root: str, path: str) -> str | None:
         self._answer(f"file {path}", root)
@@ -146,6 +151,33 @@ def test_a_revert_names_the_commit_it_drops_in_full_or_shortened():
 )
 def test_the_line_is_looked_for_in_the_file_as_it_is_now(tree, status):
     assert _check(_PITFALL, tree=tree).status == status
+
+
+_REMOVAL = replace(_PITFALL, paths=("gate.sh",), anchors=())
+_GONE_BY_FIX = {_FIX: {"gate.sh"}}
+
+
+@pytest.mark.parametrize(
+    ("answers", "status"),
+    [
+        ({"removals": _GONE_BY_FIX}, "holds"),
+        ({"removals": _GONE_BY_FIX, "tree": {"gate.sh": "exit 0\n"}}, "changed"),
+        ({"removals": {_OTHER: {"gate.sh"}}}, "gone"),
+        ({"removals": _GONE_BY_FIX, "history": (_OTHER,)}, "broken"),
+    ],
+)
+def test_the_reason_of_a_removal_is_used_while_the_file_is_absent(answers, status):
+    assert _check(_REMOVAL, **answers).status == status
+
+
+def test_only_a_commit_that_left_no_line_is_asked_what_it_removed():
+    git = _Repository(removals={_FIX: {"src/client.py"}}, history=(_FIX,))
+    checker = HistoryChecker(_CLONE, {"issue:4": _TICKET}, git)
+    assert checker.check(_PITFALL).status == "holds"
+    assert checker.check(replace(_REPORTED, paths=("gate.sh",))).status == "gone"
+    lost = replace(_REMOVAL, source=f"commit:{_OTHER}")
+    assert checker.check(lost).status == "broken"
+    assert not [question for question in git.asked if question.startswith("removed")]
 
 
 def test_a_line_may_stand_in_a_file_the_fact_does_not_list():

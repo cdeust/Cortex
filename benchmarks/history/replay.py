@@ -47,6 +47,7 @@ _LAG = timedelta(days=1)
 
 # A commit and a blob never change: hundreds of trees share most of them.
 _message, _blob = cache(git.read_message), cache(git.read_blob)
+_removed = cache(git.removed_files)
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,9 @@ class TreeAt:
 
     def read_blob(self, root: Path, blob: str) -> str:
         return _blob(root, blob)
+
+    def removed_files(self, root: Path, sha: str) -> frozenset[str]:
+        return _removed(root, sha)
 
     def read_tree_file(self, root: Path, path: str) -> str | None:
         blob = self.files.get(path)

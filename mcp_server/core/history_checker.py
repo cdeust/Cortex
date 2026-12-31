@@ -29,6 +29,7 @@ class Repository(Protocol):
     def read_blob(self, root: Any, blob: str) -> str: ...
     def read_reverts(self, root: Any, rev: str) -> dict[str, str]: ...
     def read_tree_file(self, root: Any, path: str) -> str | None: ...
+    def removed_files(self, root: Any, sha: str) -> frozenset[str]: ...
 
 
 class HistoryChecker:
@@ -47,6 +48,7 @@ class HistoryChecker:
         self._lines: dict[str, frozenset[str] | None] = {}
         self._reverts: dict[str, str] | None = None
         self._commits: frozenset[str] | None = None
+        self._removals: dict[str, frozenset[str]] = {}
 
     def _event(self, source: str) -> HistoryEvent | None:
         if source not in self._events:
@@ -100,6 +102,16 @@ class HistoryChecker:
                 return f"{COMMIT}:{later}"
         return ""
 
+    def _removed(self, fact: HistoryFact) -> frozenset[str]:
+        """What the source removed. A commit that left a line in a file is about
+        that line; a ticket removes nothing itself."""
+        kind, _, sha = fact.source.partition(":")
+        if kind != COMMIT or fact.anchors or self._event(fact.source) is None:
+            return frozenset()
+        if sha not in self._removals:
+            self._removals[sha] = self._git.removed_files(self.root, sha)
+        return self._removals[sha]
+
     def check(self, fact: HistoryFact) -> CheckResult:
         """The fact's check, run now."""
         wanted = {*fact.paths, *(anchor.path for anchor in fact.anchors)}
@@ -112,6 +124,7 @@ class HistoryChecker:
                 today=self._today(fact.source),
                 existing_paths=frozenset(there),
                 file_lines=there,
+                removed_paths=self._removed(fact),
                 replaced_by=self._replaced_by(fact.source),
             ),
         )

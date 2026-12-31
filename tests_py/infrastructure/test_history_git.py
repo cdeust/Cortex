@@ -77,6 +77,19 @@ def test_each_file_of_a_commit_gets_the_lines_added_to_it(repo):
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="names Windows does not allow")
+def test_a_removal_is_not_a_change_nor_a_new_name(repo):
+    text = "".join(f"line {n}\n" for n in range(30))
+    first = repo.commit_files(
+        "start", {"a b\n.sh": "x\n", "old.py": text, "c.py": "1\n"}
+    )
+    repo.git("mv", "old.py", "new.py")
+    sha = repo.commit_files("clean", {"a b\n.sh": None, "c.py": "2\n"})
+    assert git.removed_files(repo.root, sha) == {"a b\n.sh"}
+    assert git.removed_files(repo.root, first) == frozenset()
+    with pytest.raises(git.HistoryReadError, match="not an object name"):
+        git.removed_files(repo.root, "--all")
+
+
 def test_a_file_git_names_in_quotes_is_left_out_and_not_misnamed(repo):
     sha = repo.commit_files("odd", {"b.py": "1\n", 'q"u.py': "2\n", "t\tx.py": "3\n"})
     assert git.added_lines(repo.root, [sha]) == {sha: {"b.py": ["1"]}}

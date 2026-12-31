@@ -71,6 +71,36 @@ def test_what_changed_names_the_status_and_says_where(observed, status, detail):
     assert _check(**observed) == (status, detail)
 
 
+_ABSENT = "its source removed gate.sh, gate.d, still absent"
+_BACK = "may be outdated: its source removed gate.sh, which is back"
+_GATE = replace(_FACT, paths=("gate.sh", "gate.d"), anchors=())
+
+
+@pytest.mark.parametrize(
+    ("removed", "there", "status", "detail"),
+    [
+        (("gate.sh", "gate.d", "x"), (), HOLDS, _ABSENT),
+        # Another commit removed one of them: the source does not explain it.
+        (("gate.sh",), (), GONE, "no longer in the tree: gate.sh, gate.d"),
+        (("x",), (), GONE, "no longer in the tree: gate.sh, gate.d"),
+        (("gate.sh",), ("gate.sh",), CHANGED, _BACK),
+        (("gate.sh",), ("gate.d",), SOURCE_ONLY, "quote found in commit:abc"),
+        (("x",), ("x", "gate.d"), SOURCE_ONLY, "quote found in commit:abc"),
+    ],
+)  # fmt: skip
+def test_the_reason_of_a_removal_is_true_while_the_file_is_absent(
+    removed, there, status, detail
+):
+    seen = {"removed_paths": frozenset(removed), "existing_paths": frozenset(there)}
+    assert _check(_GATE, **seen) == (status, detail)
+
+
+def test_a_removal_that_was_reverted_is_replaced_not_true():
+    seen = {"removed_paths": frozenset(_GATE.paths), "existing_paths": frozenset()}
+    assert _status(_GATE, replaced_by="commit:def", **seen) == SUPERSEDED
+    assert _status(_GATE, event=None, **seen) == BROKEN
+
+
 def test_every_file_that_is_gone_is_named():
     two = replace(_FACT, paths=("a.py", "b.py"))
     assert _check(two, existing_paths=frozenset({"c.py"})) == (

@@ -3,7 +3,8 @@
 Provenance grading (ADR-0231) says a reference exists. This says more: the
 source still opens and still holds the quoted words, the files the fact is
 about still exist, a document still says it today, and nothing later reverted the
-source. A fact that fails one of these is not handed to an agent.
+source. A fact that fails one of these is not handed to an agent. A source that
+removed the files itself is the exception: their absence is what it says.
 
 A fact whose lines were rewritten since is handed over with a warning: of 57 read
 again on this repository, 37 still held, 9 no longer did and 11 could not be told
@@ -56,6 +57,7 @@ class Observation:
     today: HistoryEvent | None = None
     existing_paths: frozenset[str] = frozenset()
     file_lines: dict[str, frozenset[str]] = field(default_factory=dict)
+    removed_paths: frozenset[str] = frozenset()  # by the source itself
     replaced_by: str = ""
 
 
@@ -73,6 +75,21 @@ def _anchor_stands(anchor: Anchor, observed: Observation) -> bool:
     return squash(anchor.line) in observed.file_lines.get(anchor.path, frozenset())
 
 
+def _check_paths(fact: HistoryFact, observed: Observation) -> CheckResult | None:
+    """What the presence of the fact's files says; None when it settles nothing."""
+    removed = observed.removed_paths.intersection(fact.paths)
+    back = sorted(removed & observed.existing_paths)
+    if back:
+        detail = f"may be outdated: its source removed {back[0]}, which is back"
+        return CheckResult(CHANGED, detail)
+    if not fact.paths or observed.existing_paths.intersection(fact.paths):
+        return None
+    names = ", ".join(fact.paths)
+    if removed.issuperset(fact.paths):
+        return CheckResult(HOLDS, f"its source removed {names}, still absent")
+    return CheckResult(GONE, f"no longer in the tree: {names}")
+
+
 def check_fact(fact: HistoryFact, observed: Observation) -> CheckResult:
     """The first condition that fails names the status, worst first."""
     if observed.event is None:
@@ -81,8 +98,9 @@ def check_fact(fact: HistoryFact, observed: Observation) -> CheckResult:
         return CheckResult(BROKEN, f"the quoted words are not in {fact.source}")
     if observed.replaced_by:
         return CheckResult(SUPERSEDED, f"replaced by {observed.replaced_by}")
-    if fact.paths and not observed.existing_paths.intersection(fact.paths):
-        return CheckResult(GONE, f"no longer in the tree: {', '.join(fact.paths)}")
+    told = _check_paths(fact, observed)
+    if told is not None:
+        return told
     if observed.today is not None:
         path = observed.today.paths[0]
         if fact_is_grounded(fact, observed.today):

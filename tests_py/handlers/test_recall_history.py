@@ -231,3 +231,26 @@ def test_three_facts_are_shown_unless_another_number_is_asked(repo):
     for more, count in ({}, 3), ({"limit": 1}, 1), ({"limit": 4}, 4):
         shown = asyncio.run(recall_history.handler({**asked, **more}))["facts"]
         assert len(shown) == count
+
+
+_REMOVED = (
+    "chore: remove the tree proof gate\n\n"
+    "The gate must never come back because a proof tied to a tree never matches "
+    "after a rebase.\n"
+)
+
+
+def test_why_a_file_was_removed_is_told_while_it_is_absent(repo):
+    """The case the check used to hide: the file is gone, as its source says."""
+    repo.commit_files("start", {"scripts/gate.sh": "exit 0\n", "a.py": "1\n"})
+    repo.commit_files(_REMOVED, {"scripts/gate.sh": None})
+    repo.ingest()
+    why = "why was the tree proof gate in scripts/gate.sh removed"
+    (fact,) = repo.recall(why)["facts"]
+    assert "never matches after a rebase" in f"{fact['quote']} {fact['why']}"
+    assert fact["check"] == {
+        "status": "holds",
+        "detail": "its source removed scripts/gate.sh, still absent",
+    }
+    repo.write("scripts/gate.sh", "exit 0\n")
+    assert _status(repo, why) == "changed"

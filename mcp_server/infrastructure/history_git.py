@@ -185,6 +185,15 @@ def read_message(root: Path, sha: str) -> CommitRecord:
     return next(_log(root, ["--no-walk", "--name-only", f"{sha}^{{commit}}"]))
 
 
+def removed_files(root: Path, sha: str) -> frozenset[str]:
+    """The files a commit took out of the tree; one it renamed is not of them."""
+    if not _HEX.fullmatch(sha):
+        raise HistoryReadError(f"not an object name: {sha!r}")
+    asked = ["-r", "-M", "--root", "--no-commit-id", "--diff-filter=D"]
+    out = run_git(root, ["diff-tree", *asked, "--name-only", "-z", sha])
+    return frozenset(filter(None, out.split("\0")))
+
+
 def added_lines(root: Path, shas: list[str]) -> dict[str, dict[str, list[str]]]:
     """For each commit, the lines it added to each file."""
     if not shas:
