@@ -41,7 +41,7 @@ def test_commits_tickets_and_records_are_events_newest_commit_first(repo):
     old = repo.commit("add the client", _DAY.format(1), src__client_py="x = 1\n")
     new = repo.commit("add a record", _DAY.format(2), docs__adr__1_md=_RECORD)
     day = "2026-01-06T00:00:00Z"
-    ticket = TicketRecord(7, False, day, day, "", "Upload lost", "It stops.")
+    ticket = TicketRecord(7, False, day, day, "Upload lost", "It stops.")
     history = read_history(repo.root, "HEAD", [ticket])
     record = f"doc:docs/adr/1.md@{history.files['docs/adr/1.md']}"
     assert list(history.events) == [f"commit:{new}", f"commit:{old}", "issue:7", record]
