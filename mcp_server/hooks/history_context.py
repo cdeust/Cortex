@@ -2,8 +2,8 @@
 """Claude Code hook: what the repository's history says, when it is needed.
 
 - ``UserPromptSubmit``: the facts that apply to the prompt.
-- ``PostToolUse`` of Read, Edit or Write: the facts about that file that also
-  fit the prompt, and the files that usually change with it. Once per file and
+- ``PostToolUse`` of Read, Edit or Write: the fact about that file that is closest
+  to the prompt, and the files that usually change with it. Once per file and
   session.
 
 Every fact is checked just before it is shown; one that fails is left out. A
@@ -24,7 +24,13 @@ from typing import Any
 from mcp_server.core.history_check import CheckResult
 from mcp_server.core.history_checker import HistoryChecker
 from mcp_server.core.history_model import UNKNOWN_REASON
-from mcp_server.core.history_rank import FactIndex, Match, facts_on
+from mcp_server.core.history_rank import (
+    FILE_CLOSENESS,
+    MIN_CLOSENESS,
+    FactIndex,
+    Match,
+    facts_on,
+)
 from mcp_server.core.history_recall import Ledger, open_ledger, select
 from mcp_server.hooks.output_streams import use_utf8_output
 from mcp_server.hooks.stdin_event import read_event_text
@@ -38,8 +44,10 @@ _HEADER = (
     "From this repository's history (each source was opened and checked just "
     "now; ignore what does not fit the task):"
 )
-# source: ADR-1148 — a prompt gets the tool's default, an opened file fewer
-_PER_PROMPT, _PER_FILE = 3, 2
+# source: ADR-1148 — a prompt gets the tool's default; on 146 repairs a second
+# fact about a file added none or two causes, for a quarter more facts or a third
+# (benchmarks/history/run_shown.py, two ledgers)
+_PER_PROMPT, _PER_FILE = 3, 1
 _FILE_TOOLS = frozenset({"Read", "Edit", "Write"})
 _KEPT_SESSIONS = 20  # source: ADR-1148 — the state file stays small
 _TASK_CHARS = 4000  # source: ADR-1148 — enough of a long prompt to rank with
@@ -97,8 +105,15 @@ def render(match: Match, verdict: CheckResult) -> str:
 
 
 def _ranked(ledger: Ledger, state: SessionState, path: str) -> list[Match]:
-    facts = facts_on(ledger.facts, path) if path else ledger.facts
-    return FactIndex(facts).match(state.task)
+    """What fits the prompt, kept to the opened file when there is one.
+
+    A word is weighed among all the facts: among the few of one file every word
+    is common, and the closeness says nothing."""
+    if path and not facts_on(ledger.facts, path):
+        return []
+    closeness = FILE_CLOSENESS if path else MIN_CLOSENESS
+    found = FactIndex(ledger.facts).match(state.task, (), closeness)
+    return [match for match in found if not path or path in match.fact.paths]
 
 
 def _together(ledger: Ledger, path: str) -> str:

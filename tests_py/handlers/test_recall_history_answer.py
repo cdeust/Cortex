@@ -63,11 +63,11 @@ def test_an_answer_without_facts_says_what_to_do(repo):
 def test_a_fact_that_no_longer_holds_is_counted_not_shown(repo):
     repo.with_fix()
     repo.ingest()
-    repo.write(_FIXED, "def upload(connection):\n    queue(connection)\n")
+    repo.git("revert", "--no-edit", "HEAD")
     assert repo.recall(TASK) == {
         "facts": [],
         "status": "nothing_applies",
-        "withheld": {"changed": 1},
+        "withheld": {"superseded": 1},
         "changed_together": {},
     }
 

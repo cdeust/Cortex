@@ -155,8 +155,8 @@ def test_a_line_may_stand_in_a_file_the_fact_does_not_list():
 @pytest.mark.parametrize(
     ("tree", "status"),
     [
-        ({_RECORD: "# Store\n\nPostgreSQL is the default store.\n"}, "changed"),
-        ({_RECORD: ""}, "changed"),
+        ({_RECORD: "# Store\n\nPostgreSQL is the default store.\n"}, "dropped"),
+        ({_RECORD: ""}, "dropped"),
         ({}, "gone"),
     ],
 )
@@ -171,8 +171,8 @@ def test_a_document_that_is_gone_says_nothing_any_more(said):
     fact = replace(_DECISION, quote=said, paths=())
     blobs = {"b10b": f"# Store\n\n{said}\n"}
     assert _check(fact, blobs=blobs, tree={_RECORD: blobs["b10b"]}).status == "holds"
-    rewritten = CheckResult("changed", f"rewritten since: {_RECORD}")
-    assert _check(fact, blobs=blobs, tree={}) == rewritten
+    dropped = CheckResult("dropped", f"no longer said in {_RECORD}")
+    assert _check(fact, blobs=blobs, tree={}) == dropped
 
 
 def test_one_request_asks_git_each_question_once():

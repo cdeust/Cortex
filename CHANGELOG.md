@@ -21,7 +21,8 @@ adheres to [Semantic Versioning](https://semver.org/).
   issues and pull requests into decisions, pitfalls and reasons, each with the exact words
   of its source; a reason nobody wrote down is stored as unknown. `recall_history`
   returns the facts that apply to a task or to files, after checking each one again: the
-  source opens and holds the words, the files exist, nothing reverted it. It returns
+  source opens and holds the words, the files exist, nothing reverted it. When the line
+  it wrote was rewritten since, the answer says that it may be outdated. It returns
   nothing when nothing applies. Neither uses the network or a model. Standalone tools go
   from 57 to 59 (62 with the upstream integrations).
 - `scripts/export_history_tickets.py <owner>/<repo> --out <folder>`: saves a GitHub

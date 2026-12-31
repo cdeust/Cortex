@@ -34,9 +34,10 @@ schema = {
         "What this repository's history says about a task or about files: "
         "pitfalls, decisions and reasons, each with its exact source words. "
         "Every fact is checked again before it is returned: its source still "
-        "opens and holds the quoted words, its files exist, the code it "
-        "describes was not rewritten or reverted. Facts that fail are withheld "
-        "and counted. Returns nothing when nothing applies. Also lists the files "
+        "opens and holds the quoted words, its files exist, its commit was not "
+        "reverted. Facts that fail are withheld and counted. When the code it "
+        "describes was rewritten since, `check` says so: it may be outdated. "
+        "Returns nothing when nothing applies. Also lists the files "
         "(tests included) that changed with the ones named. Deterministic, no "
         "model. Call it before changing code in a repository read by "
         "`ingest_history`. Distinct from `recall` (session memories, similarity)."
@@ -97,7 +98,7 @@ def _shown(match: Match, verdict: CheckResult) -> dict[str, Any]:
 
 
 async def _handler_impl(args: dict[str, Any] | None = None) -> dict[str, Any]:
-    """Match, check now, and answer with what still holds."""
+    """Match, check now, and answer with what passes; the rest is counted."""
     args = args or {}
     root = Path(args.get("directory") or scope.session_directory()).expanduser()
     root = root.resolve()

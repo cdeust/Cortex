@@ -33,8 +33,8 @@ def _select(matches: list[Match], limit: int = 2, shown: tuple = ()):
 
 
 def test_a_fact_that_fails_is_counted_and_the_next_takes_its_place():
-    matches = [_match("1", "changed"), _match("2"), _match("3", "broken"), _match("4")]
-    assert _select(matches) == (["pr:2", "pr:4"], {"changed": 1, "broken": 1}, 4)
+    matches = [_match("1", "dropped"), _match("2"), _match("3", "broken"), _match("4")]
+    assert _select(matches) == (["pr:2", "pr:4"], {"dropped": 1, "broken": 1}, 4)
 
 
 def test_one_source_gives_one_fact():

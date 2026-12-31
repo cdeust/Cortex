@@ -36,6 +36,11 @@ _PATH = re.compile(r"[\w.-]+(?:/[\w.-]+)+|\b[\w-]+\.[a-z]{1,5}\b")
 # source: benchmarks/history/calibrate_closeness.py on this repository, table in
 # ADR-1148 — under this closeness the answer is silence
 MIN_CLOSENESS = 0.15
+# source: ADR-1148 — the same bound for the facts of a file that is opened, which
+# the file already ties to the task. On 79 repairs before 2026-05-10 it shows the
+# five causes that no bound at all shows, with 21 facts instead of 52; at 0.10 one
+# is lost (benchmarks/history/run_shown.py)
+FILE_CLOSENESS = 0.08
 # source: ADR-1148 — a choice: one shared word is a coincidence ("team"). Asked
 # with the titles of the same commits (2026-12-31), it silences 7 of the 121 first
 # facts, all 7 wrong

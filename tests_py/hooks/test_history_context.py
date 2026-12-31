@@ -9,8 +9,11 @@ import sys
 
 import pytest
 
+from mcp_server.core.history_rank import FactIndex
+from mcp_server.core.history_recall import open_ledger
 from mcp_server.hooks import history_context as hook
 from mcp_server.infrastructure.config import METHODOLOGY_DIR
+from mcp_server.infrastructure.history_ledger import ledger_dir, read_ledger
 from tests_py._history_repo import LINE, TASK, HistoryRepo
 
 _FIXED, _BESIDE = "src/client.py", "src/pool.py"
@@ -135,11 +138,62 @@ def _amend(repo: HistoryRepo) -> None:
     repo.git("commit", "-q", "--amend", "-m", "other words")
 
 
-@pytest.mark.parametrize("change", [_rewrite, _delete, _revert, _amend])
+@pytest.mark.parametrize("change", [_delete, _revert, _amend])
 def test_a_fact_that_no_longer_holds_is_not_shown(repo, session, change):
     repo.ingest()
     change(repo)
     assert session.prompt(TASK) == session.tool(_FIXED) == ""
+
+
+def test_a_fact_whose_line_was_rewritten_is_shown_with_a_warning(repo, session):
+    repo.ingest()
+    _rewrite(repo)
+    said = session.prompt(TASK)
+    assert "The upload was lost" in said
+    assert f"may be outdated: the line it wrote in {_FIXED} was rewritten]" in said
+
+
+def _with_repairs_of_one_file(repo: HistoryRepo) -> None:
+    """The same file repaired for two other reasons, and other files besides."""
+    for number, trouble in enumerate(("the token expires", "the header is empty")):
+        code = f"def step_{number}():\n    return handle_case_{number}(attempts=3)\n"
+        text = f"fix: handle it\n\nThe upload failed because {trouble}.\n"
+        repo.commit(text, src__client_py=f"{LINE}\n{code}")
+        text = f"fix: page {number}\n\nThe page was blank because of bug {number}.\n"
+        repo.commit(text, **{f"src__page{number}_py": code})
+
+
+def test_an_opened_file_brings_one_fact_the_closest_to_the_prompt(repo, session):
+    _with_repairs_of_one_file(repo)
+    repo.ingest()
+    state = hook.SessionState(session.common["session_id"])
+    state.task = "the upload failed when the token expires"  # near both repairs
+    state.save()
+    said = session.tool(_FIXED)
+    assert "the token expires" in said
+    assert said.count("- pitfall:") == 1
+
+
+def test_a_fact_too_far_for_the_prompt_is_near_enough_for_its_file(repo, session):
+    _with_repairs_of_one_file(repo)
+    repo.ingest()
+    vague = "the upload failed for several customers"
+    assert session.prompt(vague) == ""
+    assert "The upload failed because" in session.tool(_FIXED)
+
+
+def test_the_words_of_an_opened_file_are_weighed_among_all_the_facts(repo):
+    """Among the facts of one file, the words that they share weigh nothing."""
+    _with_repairs_of_one_file(repo)
+    repo.ingest()
+    ledger = open_ledger(*read_ledger(ledger_dir(repo.root)))
+    state = hook.SessionState("weighed")
+    state.task = "the upload fails when the token expires"
+    (first, *_rest) = hook._ranked(ledger, state, _FIXED)
+    everywhere = FactIndex(ledger.facts).match(state.task)
+    assert first.score == next(m.score for m in everywhere if m.fact == first.fact)
+    assert all(_FIXED in m.fact.paths for m in hook._ranked(ledger, state, _FIXED))
+    assert hook._ranked(ledger, state, "src/unknown.py") == []
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes")

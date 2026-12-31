@@ -124,8 +124,8 @@ _CHOICE = "SQLite stays the default store of the server."
     [
         (_record(_CHOICE), "holds"),
         (_record(_CHOICE) + "\n## Consequences\n\nNone.\n", "holds"),
-        (_record("PostgreSQL is the default store of the server."), "changed"),
-        ("", "changed"),
+        (_record("PostgreSQL is the default store of the server."), "dropped"),
+        ("", "dropped"),
         (None, "gone"),
     ],
 )

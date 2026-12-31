@@ -9,6 +9,7 @@ import pytest
 from mcp_server.core.history_check import (
     BROKEN,
     CHANGED,
+    DROPPED,
     GONE,
     HOLDS,
     SOURCE_ONLY,
@@ -47,6 +48,7 @@ def _status(fact: HistoryFact = _FACT, **observed) -> str:
     return _check(fact, **observed)[0]
 
 
+_MAYBE = "may be outdated: the line it wrote in a.py was rewritten"
 _NOT_SAID = "the quoted words are not in commit:abc"
 
 
@@ -61,8 +63,8 @@ _NOT_SAID = "the quoted words are not in commit:abc"
         ({"event": replace(_EVENT, ref="abd")}, BROKEN, _NOT_SAID),
         ({"replaced_by": "commit:def"}, SUPERSEDED, "replaced by commit:def"),
         ({"existing_paths": frozenset()}, GONE, "no longer in the tree: a.py"),
-        ({"file_lines": {"a.py": {"retry(4)"}}}, CHANGED, "rewritten since: a.py"),
-        ({"file_lines": {}}, CHANGED, "rewritten since: a.py"),
+        ({"file_lines": {"a.py": {"retry(4)"}}}, CHANGED, _MAYBE),
+        ({"file_lines": {}}, CHANGED, _MAYBE),
     ],
 )
 def test_what_changed_names_the_status_and_says_where(observed, status, detail):
@@ -77,8 +79,8 @@ def test_every_file_that_is_gone_is_named():
     )
 
 
-def test_only_what_still_holds_may_be_shown():
-    assert USABLE == {HOLDS, SOURCE_ONLY}
+def test_what_holds_or_may_be_outdated_is_shown_the_rest_is_not():
+    assert USABLE == {HOLDS, SOURCE_ONLY, CHANGED}
 
 
 def test_no_line_to_look_at_is_said():
@@ -104,4 +106,5 @@ def test_a_document_must_still_say_it():
     seen = Observation(was, was, frozenset({"adr.md"}))
     assert check_fact(fact, seen) == CheckResult(HOLDS, "still in adr.md")
     now = replace(seen, today=replace(was, body="We drop it."))
-    assert check_fact(fact, now) == CheckResult(CHANGED, "rewritten since: adr.md")
+    said = "no longer said in adr.md"
+    assert check_fact(fact, now) == CheckResult(DROPPED, said)

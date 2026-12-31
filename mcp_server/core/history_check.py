@@ -2,9 +2,12 @@
 
 Provenance grading (ADR-0231) says a reference exists. This says more: the
 source still opens and still holds the quoted words, the files the fact is
-about still exist, a line the source wrote is still in the code, a document
-still says it today, and nothing later reverted the source. Only a fact that
-passes is handed to an agent.
+about still exist, a document still says it today, and nothing later reverted the
+source. A fact that fails one of these is not handed to an agent.
+
+A fact whose lines were rewritten since is handed over with a warning: of 57 read
+again on this repository, 37 still held, 9 no longer did and 11 could not be told
+(``benchmarks/history/still_true.py``).
 
 Pure: the caller observes the repository, this module decides.
 
@@ -26,8 +29,10 @@ from mcp_server.core.history_model import (
 HOLDS = "holds"
 # The words are in the source, but no line of code ties the fact to this tree.
 SOURCE_ONLY = "source_only"
-# The lines the source wrote, or the words of the document, were rewritten since.
+# The lines the source wrote were rewritten since: the rule may still hold.
 CHANGED = "changed"
+# The document no longer says it.
+DROPPED = "dropped"
 # None of the files the fact is about exists any more.
 GONE = "gone"
 # A later commit reverted the source.
@@ -36,7 +41,7 @@ SUPERSEDED = "superseded"
 BROKEN = "broken"
 
 # source: ADR-1148 — what may reach an agent; the rest is withheld and counted
-USABLE = frozenset({HOLDS, SOURCE_ONLY})
+USABLE = frozenset({HOLDS, SOURCE_ONLY, CHANGED})
 
 
 @dataclass(frozen=True)
@@ -82,10 +87,12 @@ def check_fact(fact: HistoryFact, observed: Observation) -> CheckResult:
         path = observed.today.paths[0]
         if fact_is_grounded(fact, observed.today):
             return CheckResult(HOLDS, f"still in {path}")
-        return CheckResult(CHANGED, f"rewritten since: {path}")
+        return CheckResult(DROPPED, f"no longer said in {path}")
     if not fact.anchors:
         return CheckResult(SOURCE_ONLY, f"quote found in {fact.source}")
     standing = [a for a in fact.anchors if _anchor_stands(a, observed)]
     if not standing:
-        return CheckResult(CHANGED, f"rewritten since: {fact.anchors[0].path}")
+        path = fact.anchors[0].path
+        detail = f"may be outdated: the line it wrote in {path} was rewritten"
+        return CheckResult(CHANGED, detail)
     return CheckResult(HOLDS, f"still in {standing[0].path}: {standing[0].line}")
