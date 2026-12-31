@@ -8,6 +8,7 @@ from benchmarks.history.tasks.environment import RECIPES
 from benchmarks.history.tasks.suite import Suite
 from benchmarks.history.tasks.tools import passes, pinned
 from tests_py.benchmarks.history_tasks_repo import commit, git
+from tests_py.benchmarks.test_history_tasks_validate import needs_unshare
 
 _FILE, _DATE = ".pre-commit-config.yaml", "2026-01-01T00:00:00Z"
 _TOOLS = {"ruff": [_FILE, r"ruff-pre-commit\s+rev: v(\S+)"]}
@@ -37,6 +38,7 @@ def test_a_tree_that_pins_no_tool_demands_none(root):
     assert pinned(root, sha, _TOOLS) == []
 
 
+@needs_unshare
 @pytest.mark.parametrize(("command", "good"), [("true", True), ("false", False)])
 def test_a_check_is_good_when_its_command_is(tmp_path, command, good):
     assert passes(tmp_path, Suite("/usr"), tmp_path, command) is good

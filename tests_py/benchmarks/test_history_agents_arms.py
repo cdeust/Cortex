@@ -98,6 +98,7 @@ def test_the_arms_with_a_past_are_told_the_same(setup):
     assert "/work/tickets" not in note(setup, "none")
 
 
+@needs_root
 def test_the_scoring_says_no_to_the_base_and_yes_to_the_fix(setup, capsys):
     assert run_arms.check_scoring(setup.repo, setup.tasks[:1], 1) == 0
     assert "ok" in capsys.readouterr().out
