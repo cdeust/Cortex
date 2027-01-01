@@ -453,7 +453,7 @@ async def _handler_impl(args: dict[str, Any] | None = None) -> dict[str, Any]:
     # lowercased); a blank domain counts as no domain.
     args = args or {}
     args = {**args, "domain": resolve_explicit_domain(args.get("domain") or "")}
-    base_dir = args.get("base_dir", "")
+    base_dir = args.get("base_dir") or ""
     threshold = float(args.get("staleness_threshold", 0.5))
     url_check_limit = int(args.get("url_check_limit", _DEFAULT_URL_CHECK_LIMIT))
     dry_run = args.get("dry_run", False)

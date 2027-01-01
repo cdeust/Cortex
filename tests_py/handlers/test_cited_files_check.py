@@ -20,6 +20,7 @@ from mcp_server.handlers.cited_files_check import (
 from mcp_server.hooks.auto_recall import _format_injection, _mark_changed
 from mcp_server.infrastructure.cited_files import cited_files_of
 from mcp_server.infrastructure.memory_store import get_shared_store
+from mcp_server.observability import silent_failure
 from mcp_server.shared.cited_file_types import Seen
 
 _TTL = "The cache TTL of `config/settings.py` is 30 seconds since the outage."
@@ -135,7 +136,10 @@ async def test_a_state_that_cannot_be_kept_never_loses_the_memory(repo, monkeypa
         raise OSError("disk")
 
     monkeypatch.setattr(remember_helpers, "keep_cited_files", refuse)
+    silent_failure.reset()
     memory = await _write(_TTL, repo)
+    told = silent_failure.status()["remember_helpers.cited_files"]
+    assert "disk" in str(told)
     store = get_shared_store()
     assert store.get_memory(memory)["content"] == _TTL
     assert cited_files_of(store, [memory]) == {}
