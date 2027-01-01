@@ -64,6 +64,8 @@ Time of `recall_memories` alone with no project given, 67,000 memories, nothing 
 
 With the real plugins, on a store made by version 4.24.0: the new version opens it and replaces the function in place; a session of 4.24.0 left open keeps recalling; a session of 4.24.0 opened afterwards recalls too, with its own slow function; both versions running together recall. Behind the contract of Architect OS, its own schemas executed as they are, `remember` and `recall` pass on PostgreSQL as on SQLite, with no project given.
 
+The session start gains too: the statement that ADR-1107 replaced, which sorted every row with its text on disk, no longer spills with this version. Its test therefore creates a heat function that takes the whole row, as it was then, to keep its premise, and now checks that only the three narrow columns are sorted.
+
 What is lost: a memory that looks like the question, shares no word with it, and that neither its meaning, its heat nor its date brings up, is no longer found.
 
 Limits: conversations in English, not code; one kind of typing error; no word cut in half and no identifier written in part, which is where trigrams are known to help. One machine of 4 cores. SQLite still has four signals and PostgreSQL five.
