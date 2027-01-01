@@ -163,20 +163,6 @@ def test_the_word_signal_cuts_at_the_pool_and_shares_the_credit_of_a_tie(store):
     assert credits[-1][1] == pytest.approx(2 / (_K + 5))
 
 
-def test_words_are_counted_among_the_rows_the_hook_may_show(store):
-    here, there = {"directory_context": "/here"}, {"directory_context": "/there"}
-    _insert(store, "ledger near the quay", **here)
-    _insert(store, "ledger of the harbour", **here)
-    _insert(store, "ledger of another project", **there)
-    _insert(store, "ledger of the benchmark", is_benchmark=True, **here)
-    stale = _insert(store, "ledger of last year", **here)
-    store._conn.execute("UPDATE memories SET is_stale = 1 WHERE id = ?", (stale,))
-    words = ["ledger", "near", "zinc"]
-    counted = SqliteSearchMixin.count_fts(store, words, ["/here"])
-    assert counted == ({"ledger": 2, "near": 1, "zinc": 0}, 2)
-    assert SqliteSearchMixin.count_fts(store, ["ledger"]) == ({"ledger": 3}, 3)
-
-
 def test_a_group_of_a_column_names_the_rows_by_the_alias_m(store):
     mine = (0.2, "mine", None)
     for _ in range(3):

@@ -10,7 +10,7 @@ title: One content word is enough on both stores
 
 ## Status
 
-proposed. The first version traded silence for noise; the silence floor below corrects that, and the measures pass the rules written before them (2027-01-01). Its pull request was opened as a draft at the owner's request (2027-01-01).
+proposed. Amended by ADR-1155: one rule says which words a memory holds, parts of identifiers included. The first version traded silence for noise; the silence floor below corrects that, and the measures pass the rules written before them (2027-01-01). Its pull request was opened as a draft at the owner's request (2027-01-01).
 
 ## Context
 

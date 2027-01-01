@@ -18,7 +18,6 @@ import numpy as np
 from mcp_server.shared.lexical_query import fts5_any_word_or_part
 from mcp_server.infrastructure.sqlite_scope_clause import (
     RecallFilters,
-    directory_scope_clause,
     eligible_ids,
 )
 from mcp_server.shared.tie_groups import TieGroup, group_credit, ranked_credits
@@ -82,60 +81,23 @@ class SqliteSearchMixin:
         where = f"m.id IN (SELECT rowid {tied})"
         return ranked_credits(head, weight, k), TieGroup(FTS, credit, where, params)
 
-    def search_fts(
-        self,
-        query: str,
-        limit: int = 20,
-        directory_ancestors: list[str] | None = None,
-    ) -> list[tuple[int, float]]:
+    def search_fts(self, query: str, limit: int = 20) -> list[tuple[int, float]]:
         """Full-text search via FTS5. Returns (memory_id, score) pairs.
 
-        directory_ancestors, when not None, restricts rows to is_global or
-        an ancestor directory_context, applied before ORDER BY/LIMIT so
-        the limit is never spent on rows the caller cannot use (issue
-        #604 follow-up).
-
         source: ADR-0616"""
-        # source: ADR-0616
-        scope_filter, scope_params = directory_scope_clause(
-            directory_ancestors, column_prefix="m."
-        )
         try:
             rows = self._conn.execute(
-                "SELECT memories_fts.rowid AS rowid, memories_fts.rank AS rank "  # noqa: S608 — scope_filter is a fixed in-code fragment from directory_scope_clause; values are bound parameters (docs/ASSURANCE-CASE.md §5)
+                "SELECT memories_fts.rowid AS rowid, memories_fts.rank AS rank "
                 "FROM memories_fts "
                 "JOIN current_memories m ON m.id = memories_fts.rowid "
                 "WHERE memories_fts MATCH ? AND NOT m.is_stale "
-                f"{scope_filter}"
                 # source: ADR-1106 -- exact ties go to the newer memory.
                 "ORDER BY memories_fts.rank, m.created_at DESC, m.id DESC LIMIT ?",
-                (query, *scope_params, limit),
+                (query, limit),
             ).fetchall()
             return [(r["rowid"], -r["rank"]) for r in rows]
         except sqlite3.Error:
             return []
-
-    def count_fts(
-        self, words: list[str], directory_ancestors: list[str] | None = None
-    ) -> tuple[dict[str, int], int]:
-        """Each word to the number of memories that hold it, and how many there are.
-
-        The same rows as ``search_fts``. precondition: every word matches ``\\w+``.
-        source: ADR-1149"""
-        scope, params = directory_scope_clause(directory_ancestors)
-        where = f"NOT is_stale AND NOT is_benchmark {scope}"
-        total = self._conn.execute(
-            f"SELECT COUNT(*) AS n FROM current_memories WHERE {where}",  # noqa: S608 — fixed in-code fragments; values are bound parameters (docs/ASSURANCE-CASE.md §5)
-            params,
-        ).fetchone()["n"]
-        holding = f"""SELECT COUNT(*) AS n FROM memories_fts
-            JOIN current_memories m ON m.id = memories_fts.rowid
-            WHERE memories_fts MATCH ? AND {where}"""  # noqa: S608 — as above
-        held = {}
-        for word in words:
-            row = self._conn.execute(holding, (f'"{word}"', *params)).fetchone()
-            held[word] = row["n"]
-        return held, total
 
     def search_vectors(
         self,
