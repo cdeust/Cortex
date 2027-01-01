@@ -72,6 +72,13 @@ def test_a_file_that_went_is_never_taken_for_another_of_the_same_name(tmp_path):
         assert look_at(path, str(tmp_path)) == Seen(False), path
 
 
+def test_a_full_path_is_read_from_the_project_not_from_a_folder_of_its_name(tmp_path):
+    project = tmp_path / "shop"
+    (project / "shop").mkdir(parents=True)
+    (project / "shop" / "setup.py").write_text("the package, not the project")
+    assert look_at(str(project / "setup.py"), str(project)) == Seen(False)
+
+
 def test_a_file_that_cannot_be_read_is_seen_without_a_digest(tmp_path, monkeypatch):
     (tmp_path / "a.py").write_text("x")
 
