@@ -135,6 +135,7 @@ def _register_seed_project(mcp: MCPServer) -> None:
         directory: str | None = None,
         domain: str | None = None,
         max_file_size_kb: int = 64,
+        max_docs: int = seed_project.DEFAULT_MAX_DOCS,
         dry_run: bool = False,
     ) -> dict[str, Any]:
         """Bootstrap memory from an existing codebase."""
@@ -144,6 +145,7 @@ def _register_seed_project(mcp: MCPServer) -> None:
                 "directory": directory or "",
                 "domain": domain or "",
                 "max_file_size_kb": max_file_size_kb,
+                "max_docs": max_docs,
                 "dry_run": dry_run,
             },
             tool_name="seed_project",

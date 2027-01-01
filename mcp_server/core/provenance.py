@@ -117,13 +117,16 @@ def grade_provenance(
     artifact_refs: list[tuple[str, str]],
     artifact_verdicts: dict[str, bool],
     has_citation: bool,
+    unconfirmed_paths: frozenset[str] = frozenset(),
 ) -> ProvenanceReport:
     """Grade one memory from pre-resolved per-reference outcomes.
 
     precondition: every ref in file_refs/commit_refs/url_refs/(path for
     artifact_refs) has, at most, a corresponding entry in its verdicts dict
     (a missing entry is treated as the least-favorable outcome for that
-    type, never crashes).
+    type, never crashes). ``unconfirmed_paths`` are the cited files that
+    are neither confirmed nor dead: changed since the memory was written,
+    never compared, or out of this machine's reach (ADR-1153).
     postcondition: returns a ProvenanceReport whose grade is the worst
     outcome (UNVERIFIABLE < VERIFIABLE < VERIFIED) among all reference
     outcomes, or UNVERIFIABLE when there is no extractable reference at all.
@@ -133,7 +136,10 @@ def grade_provenance(
     uncheckable: list[str] = []
 
     for p in file_refs:
-        if p in existing_paths:
+        if p in unconfirmed_paths:
+            outcomes.append(VERIFIABLE)
+            uncheckable.append(p)
+        elif p in existing_paths:
             outcomes.append(VERIFIED)
         else:
             outcomes.append(UNVERIFIABLE)
@@ -215,8 +221,8 @@ _WRITE_TIME_HINTS: dict[str, str] = {
     VERIFIED: "All checkable references verified locally.",
     VERIFIABLE: (
         "References present but not conclusively checked at write time "
-        "(e.g. a commit whose repo isn't locally available, or a "
-        "citation -- DOI/arXiv are never auto-verified)."
+        "(e.g. a commit whose repo isn't locally available, a file outside "
+        "the project, or a citation -- DOI/arXiv are never auto-verified)."
     ),
     UNVERIFIABLE: (
         "No checkable reference found (file path, commit SHA, URL, or "

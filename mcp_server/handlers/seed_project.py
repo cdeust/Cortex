@@ -24,12 +24,16 @@ from mcp_server.handlers.remember import _resolve_domain as _remember_domain
 from mcp_server.handlers.remember import handler as remember_handler
 from mcp_server.handlers.seed_project_stages import (
     collect_all_discoveries,
+    keep_first_docs,
     heat_for_tags,
 )
 from mcp_server.infrastructure.memory_config import get_memory_settings
 from mcp_server.infrastructure.memory_store import MemoryStore, get_shared_store
 from mcp_server.handlers._tool_meta import NON_IDEMPOTENT_WRITE
-from mcp_server.handlers.seed_project_constants import is_transient_seed_root
+from mcp_server.handlers.seed_project_constants import (
+    DEFAULT_MAX_DOCS,
+    is_transient_seed_root,
+)
 from mcp_server.handlers._write_scope import (
     require_stable_domain,
     require_writable_canonical,
@@ -102,6 +106,17 @@ schema = {
                 "minimum": 1,
                 "maximum": 4096,
                 "examples": [64, 256],
+            },
+            "max_docs": {
+                "type": "integer",
+                "description": (
+                    "Documents kept at most, those of the root first, then the "
+                    "shallowest of the docs folders. docs_left_out in the "
+                    "response counts the others: raise this to keep them."
+                ),
+                "default": DEFAULT_MAX_DOCS,
+                "minimum": 0,
+                "examples": [200, 1000],
             },
             "dry_run": {
                 "type": "boolean",
@@ -212,13 +227,17 @@ async def handler(args: dict[str, Any] | None = None) -> dict[str, Any]:
         # source: ADR-0445
         purged = _get_store().delete_memories_by_tag("seeded", domain=domain)
 
-    all_discoveries = collect_all_discoveries(root, max_bytes)
+    all_discoveries, docs_left_out = keep_first_docs(
+        collect_all_discoveries(root, max_bytes),
+        int((args or {}).get("max_docs", DEFAULT_MAX_DOCS)),
+    )
 
     if dry_run:
         return {
             "seeded": False,
             "dry_run": True,
             "discoveries": len(all_discoveries),
+            "docs_left_out": docs_left_out,
             "titles": [d["title"] for d in all_discoveries],
         }
 
@@ -233,6 +252,7 @@ async def handler(args: dict[str, Any] | None = None) -> dict[str, Any]:
         "directory": str(root),
         "domain": domain,
         "discoveries": len(all_discoveries),
+        "docs_left_out": docs_left_out,
         "stored": stored,
         "skipped": skipped,
         "purged_stale": purged,

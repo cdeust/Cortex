@@ -15,6 +15,7 @@ from mcp_server.handlers.seed_project_constants import (
     CONFIG_FILES,
     DOC_DIRS,
     DOC_GLOBS,
+    DOC_SUFFIXES,
     ENTRY_POINT_NAMES,
     EXT_MAP,
     HEAT_BY_TYPE,
@@ -112,47 +113,54 @@ def _harvest_root_docs(root: Path, max_bytes: int) -> list[dict]:
     return discoveries
 
 
+def _doc_dir_files(root: Path) -> list[Path]:
+    """Documents under the docs directories, folders inside them included:
+    the shallowest first, then by path."""
+    files = {
+        p
+        for doc_dir in DOC_DIRS
+        for p in walk_pruned(root / doc_dir)
+        if p.suffix.lower() in DOC_SUFFIXES and p.is_file()
+    }
+    return sorted(files, key=lambda p: (len(p.parts), p))
+
+
 def _harvest_doc_dirs(root: Path, max_bytes: int, seen: set[Path]) -> list[dict]:
     """Harvest documentation from docs directories."""
     discoveries = []
-    for doc_dir in DOC_DIRS:
-        d = root / doc_dir
-        if not d.exists() or not d.is_dir():
+    for p in _doc_dir_files(root):
+        if p in seen:
             continue
-        for p in sorted(d.iterdir()):
-            if not p.is_file() or p.suffix.lower() not in {
-                ".md",
-                ".rst",
-                ".txt",
-                ".adoc",
-            }:
-                continue
-            if p in seen:
-                continue
-            seen.add(p)
-            content = _safe_read(p, max_bytes)
-            if content.strip():
-                discoveries.append(
-                    {
-                        "title": f"Doc: {p.relative_to(root)}",
-                        "content": f"# {p.name}\n\n{content}",
-                        "tags": [
-                            "documentation",
-                            "adr" if "adr" in doc_dir else "docs",
-                        ],
-                    }
-                )
+        content = _safe_read(p, max_bytes)
+        if content.strip():
+            name = p.relative_to(root)
+            kind = "adr" if any("adr" in part for part in name.parts[:-1]) else "docs"
+            discoveries.append(
+                {
+                    "title": f"Doc: {name}",
+                    "content": f"# {p.name}\n\n{content}",
+                    "tags": ["documentation", kind],
+                }
+            )
     return discoveries
 
 
 def stage_docs(root: Path, max_bytes: int) -> list[dict]:
-    """Harvest documentation files."""
+    """Harvest documentation files, those of the root first."""
     root_docs = _harvest_root_docs(root, max_bytes)
     seen = {p for d in root_docs if (p := d.get("_path")) is not None}
     for d in root_docs:
         d.pop("_path", None)
-    dir_docs = _harvest_doc_dirs(root, max_bytes, seen)
-    return (root_docs + dir_docs)[:20]
+    return root_docs + _harvest_doc_dirs(root, max_bytes, seen)
+
+
+def keep_first_docs(discoveries: list[dict], max_docs: int) -> tuple[list[dict], int]:
+    """The discoveries with at most ``max_docs`` documents, in their order, and
+    how many documents that leaves out: the caller says so."""
+    docs = [i for i, d in enumerate(discoveries) if "documentation" in d["tags"]]
+    left_out = set(docs[max_docs:])
+    kept = [d for i, d in enumerate(discoveries) if i not in left_out]
+    return kept, len(left_out)
 
 
 def stage_entry_points(root: Path, max_bytes: int) -> list[dict]:

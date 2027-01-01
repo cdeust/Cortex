@@ -322,6 +322,15 @@ class TestGradeReportFields:
         report = _grade(file_refs=["a.py"], existing_paths={"a.py"})
         assert report.ref_counts["citation"] == 0
 
+    def test_an_unconfirmed_file_is_uncheckable_never_dead(self):
+        report = _grade(
+            file_refs=["a.py", "b.py"],
+            existing_paths={"b.py"},
+            unconfirmed_paths=frozenset({"a.py"}),
+        )
+        assert report.grade == "verifiable"
+        assert (report.dead_refs, report.uncheckable_refs) == ([], ["a.py"])
+
 
 # ── Reason wording ───────────────────────────────────────────────────────
 

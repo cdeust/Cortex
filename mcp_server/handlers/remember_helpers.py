@@ -24,6 +24,7 @@ from mcp_server.core.capture_template_normalize import (
 )
 from mcp_server.shared.vader import vader_compound
 from mcp_server.shared.memory_rows import MemoryReader, MemoryRows
+from mcp_server.handlers.cited_files_check import keep_cited_files
 from mcp_server.handlers.remember_prepared import ObservedNeighbors
 from mcp_server.core.dual_store_cls import classify_memory
 from mcp_server.core.predictive_coding_flat import (
@@ -769,6 +770,10 @@ def insert_and_post_process(
     if isinstance(persisted, dict):
         return persisted
     mem_id = persisted
+    try:
+        keep_cited_files(store, mem_id, content, directory)
+    except Exception as exc:  # noqa: BLE001 — the memory is stored; without this state its files are never called gone or changed
+        silent_failure.note("remember_helpers.cited_files", exc)
     tids, tagged, slot = _run_post_store(
         mem_id,
         content,

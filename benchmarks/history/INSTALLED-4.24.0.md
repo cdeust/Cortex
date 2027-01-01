@@ -16,7 +16,7 @@ Read on 2027-01-01. The official release, tag `v4.24.0`, installed as a plugin w
 | 8 | The hook after Read, Edit and Write often ends past its limit of 5 s. | 4 runs of 9. Corrected on this branch: ADR-1150. |
 | 9 | On PostgreSQL the prompt hook shows nothing for a real task; on SQLite it always shows something, mostly README and CHANGELOG. | 0 and 15 of 15 tasks: ADR-1149. |
 
-Points 1 to 7 and 9 are not corrected. The order proposed, by harm to a memory of a repository's history: 2, 1, 9, then 5, 3, 4, 6, 7.
+Points 1 to 7 are corrected on this branch by ADR-1153, which gives what the same runs answer before and after, on both stores. Point 9 is corrected by ADR-1149.
 
 ## Not confirmed here
 

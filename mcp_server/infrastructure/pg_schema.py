@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
+from mcp_server.infrastructure.cited_files import CITED_FILES_DDL
 from mcp_server.infrastructure.team_scope_backfill import TEAM_DECISION_BACKFILL_PG
 
 if TYPE_CHECKING:
@@ -1978,6 +1979,7 @@ def get_all_ddl() -> list[LiteralString]:
         ENTITIES_DDL,
         RELATIONSHIPS_DDL,
         MEMORY_ENTITIES_DDL,
+        CITED_FILES_DDL,
         WIKI_SCHEMA_DDL,
         WIKI_TRIGGERS_DDL,
         WIKI_LINK_TRIGGER_DDL,
@@ -2003,8 +2005,6 @@ def get_all_ddl() -> list[LiteralString]:
         GET_HOT_EMBEDDINGS_FN,
         GET_TEMPORAL_CO_ACCESS_FN,
     ]
-    result: list[str] = []
-    for block in blocks:
-        result.extend(_split_statements(block))
     # source: ADR-0537
+    result = [statement for block in blocks for statement in _split_statements(block)]
     return cast("list[LiteralString]", result)

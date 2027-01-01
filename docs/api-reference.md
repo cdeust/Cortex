@@ -187,6 +187,15 @@ Retrieve memories by fusing five signals server-side (vector, full-text, trigram
 | `max_results` | integer | No | `10` | Maximum results to return |
 | `min_heat` | float | No | `0.05` | Minimum heat threshold |
 
+A memory whose cited files changed or went since it was written carries
+`cited_files` (`changed`, `gone`): check them before relying on it (ADR-1153).
+
+The answer is cut to `CORTEX_MEMORY_MAX_RESPONSE_CHARS` characters of compact JSON
+(default 75,000); a memory that was cut says `truncated: true`, and its rest is read
+with `memory_id` and `content_offset`. For a client that allows 4,000 tokens, set it
+to 14000: ten memories of 8,000 characters then give 15,700 characters, the
+indentation of the text form included, at 4 characters a token.
+
 **Target Latency:** <200ms
 
 ---
@@ -294,7 +303,7 @@ Delete or soft-delete a memory by ID. Respects `is_protected` guard — anchored
 
 ### `validate_memory`
 
-Validate memories against current filesystem state. Detects stale file references.
+Validate memories against the files as they are now. `is_stale` is set only when a cited file that existed at the write has gone; a file whose content changed since is named in `changed_refs`.
 
 **Input Schema:**
 
@@ -303,7 +312,7 @@ Validate memories against current filesystem state. Detects stale file reference
 | `memory_id` | integer | No | — | Validate a specific memory |
 | `domain` | string | No | — | Validate all memories in domain |
 | `directory` | string | No | — | Validate by directory |
-| `base_dir` | string | No | `""` | Base directory for relative path resolution |
+| `base_dir` | string | No | the directory of each memory | Base directory for relative path resolution |
 | `staleness_threshold` | float | No | `0.5` | Staleness score threshold for flagging |
 | `dry_run` | boolean | No | `false` | Preview without modifying |
 
@@ -337,6 +346,7 @@ Bootstrap memory from an existing codebase. Runs 5 stages: structure scan, entry
 | `directory` | string | No | `""` | Codebase directory to seed from |
 | `domain` | string | No | `""` | Domain override |
 | `max_file_size_kb` | integer | No | `64` | Maximum file size to process |
+| `max_docs` | integer | No | `200` | Documents kept at most; `docs_left_out` in the response counts the others |
 | `dry_run` | boolean | No | `false` | Preview without creating memories |
 
 ---

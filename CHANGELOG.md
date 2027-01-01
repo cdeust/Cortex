@@ -316,6 +316,19 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A memory is checked against the files it was written about (ADR-1153). `remember`
+  records what each cited file was (table `memory_cited_files`, both stores). `recall`
+  and the prompt hook name the files that changed or went since (`cited_files`).
+  `validate_memory` marks a memory stale only when a file that was there has gone: the
+  memory that explains why a file was removed stays in `recall`, and on this
+  repository's history 11 % of the memories that cite a path are hidden, against 43 %
+  before. `verified` now means that the file has the bytes of the write; a file that
+  changed, or a memory written before this version, is `verifiable`. The `prov:` tag
+  follows the grade. Without `base_dir`, relative paths are read in the directory of
+  each memory, not in the current folder. A path followed by a full stop is read.
+- `seed_project` opens the folders inside the documentation folders and keeps up to 200
+  documents (`max_docs`), against 20 of the first level before; `docs_left_out` says how
+  many were not kept.
 - `recall` on SQLite no longer loses a project's memories behind those of other projects: its
   vector and word lists are now cut among the memories that the caller may receive, as on
   PostgreSQL (ADR-1151, issues #708 and #742). On 67,000 memories, with
