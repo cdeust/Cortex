@@ -141,6 +141,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The `codebase` extra needs `tree-sitter-language-pack` 2.2. Its version 2 has no
+  `get_parser`, so the parser is asked of `Pack.default()`. The Python docstring and the
+  Rust `use` with an attribute are read where the new grammars put them.
 - The Claude review workflow is ready for a PR whose branch was rebased onto main
   (ADR-1147, first of two pull requests). Its prompt told the review to read only the
   commits pushed after the last reviewed one, and after a rebase that commit is no

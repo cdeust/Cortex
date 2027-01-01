@@ -144,9 +144,22 @@ def _extract_swift_node(
 def extract_rust_imports(root: Node, source: bytes) -> list[ImportInfo]:
     """Extract Rust use statements."""
     return [
-        ImportInfo(module=_text(n, source).replace("use ", "").rstrip(";").strip())
+        ImportInfo(
+            module=_rust_use_text(n, source).replace("use ", "").rstrip(";").strip()
+        )
         for n in _walk_type(root, "use_declaration")
     ]
+
+
+def _rust_use_text(node: Node, source: bytes) -> str:
+    """Return the text of a `use_declaration` from `pub` or `use` on.
+
+    The grammar of language pack 2.x holds `#[cfg(test)]`, and a comment that
+    follows it, inside the declaration. They were siblings of it before.
+    """
+    starts = [c for c in node.children if c.type in ("visibility_modifier", "use")]
+    start = starts[0] if starts else node
+    return source[start.start_byte : node.end_byte].decode(errors="replace")
 
 
 def extract_rust_definitions(root: Node, source: bytes) -> list[SymbolDef]:

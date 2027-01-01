@@ -33,7 +33,7 @@ from mcp_server.core.ast_extractors_extra import (
 )
 
 if TYPE_CHECKING:
-    from tree_sitter import Node
+    from tree_sitter import Node, Parser
     from tree_sitter_language_pack import SupportedLanguage
 
     from mcp_server.core.ast_extractor_registry import Extractor
@@ -44,11 +44,23 @@ logger = logging.getLogger(__name__)
 def is_available() -> bool:
     """Check if tree-sitter is installed."""
     try:
-        from tree_sitter_language_pack import get_parser  # noqa: PLC0415, F401 — source: ADR-0105
+        from tree_sitter_language_pack import Pack  # noqa: PLC0415, F401 — source: ADR-0105
 
         return True
     except ImportError:
         return False
+
+
+def grammar_parser(language: SupportedLanguage) -> Parser:
+    """Return the installed pack's parser of `language`.
+
+    Precondition: the pack is installed (`is_available()`).
+    Raises the pack's `DownloadError` when the grammar is not in its cache
+    and cannot be fetched.
+    """
+    from tree_sitter_language_pack import Pack  # noqa: PLC0415 — source: ADR-0105
+
+    return Pack.default().parser(language)
 
 
 def _is_ast_language(language: str) -> TypeGuard[SupportedLanguage]:
@@ -69,7 +81,7 @@ def _get_extractor_and_tree(language: str, content: bytes) -> tuple | None:
     is unsupported, the pack is not installed (`ImportError`), or the
     pack IS installed but could not fetch `language`'s grammar right now
     (`DownloadError`: offline, air-gapped, proxied, or an upstream outage
-    — grammars resolve lazily over the network at `get_parser()` call
+    — grammars resolve lazily over the network at `grammar_parser()` call
     time). Never propagates a third-party exception.
     """
     if not _is_ast_language(language):
@@ -77,13 +89,12 @@ def _get_extractor_and_tree(language: str, content: bytes) -> tuple | None:
     try:
         from tree_sitter_language_pack import (  # noqa: PLC0415 — source: ADR-0105
             DownloadError,
-            get_parser,
         )
     except ImportError:
         return None
 
     try:
-        tree = get_parser(language).parse(content)
+        tree = grammar_parser(language).parse(content)
     except DownloadError as exc:
         # source: ADR-0105
 
@@ -153,7 +164,8 @@ def _extract_module_doc(
         target = first
         if first.type == "expression_statement" and first.children:
             target = first.children[0]
-        if target.type == "string":
+        # "docstring" since the grammar of language pack 2.x, "string" before
+        if target.type in ("docstring", "string"):
             text = _node_text(target, source).strip("\"'").strip()
             return text[:200]
     if first.type == "comment":

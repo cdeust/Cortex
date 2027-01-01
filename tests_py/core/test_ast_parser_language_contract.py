@@ -1,7 +1,7 @@
 """The AST_SUPPORTED ↔ tree-sitter-language-pack contract (issue #253).
 
 `ast_parser` declares `AST_SUPPORTED` as the pack's own `SupportedLanguage`
-literal and hands its members straight to `get_parser`. That declaration is
+literal and hands its members straight to `grammar_parser`. That declaration is
 checked statically by pyright against whichever pack version the environment
 resolved — which is exactly the thing that differed between CI and a
 range-resolved developer install, and it is only as good as the environment
@@ -9,7 +9,7 @@ running the checker.
 
 These tests pin the same contract at runtime, in every environment the suite
 runs in: each name in `AST_SUPPORTED` must be one the installed pack both
-types (`get_args(SupportedLanguage)`) and accepts (`get_parser`). A pack whose
+types (`get_args(SupportedLanguage)`) and accepts (`grammar_parser`). A pack whose
 literal drops a name — `tree-sitter-language-pack<=1.6.2` shipped a
 179-name literal without `csharp`, measured 2026-07-29 — fails here rather
 than in a contributor's type checker.
@@ -51,10 +51,10 @@ def test_every_supported_name_parses_bytes() -> None:
     `_get_extractor_and_tree`, so `codebase_analyze` crashed on any file.
     That window is excluded by the pin; this asserts it stays excluded.
     """
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
     for language in sorted(AST_SUPPORTED):
-        assert get_parser(language).parse(b"") is not None
+        assert grammar_parser(language).parse(b"") is not None
 
 
 def test_is_ast_language_accepts_every_declared_name() -> None:
@@ -104,17 +104,17 @@ def test_missing_pack_falls_back_instead_of_raising(
 # ── DownloadError: the pack imports fine but can't fetch the grammar ──────
 #
 # Reached a different way than the two tests above: `tree-sitter-language-
-# pack` resolves a grammar lazily over the network at `get_parser()` call
+# pack` resolves a grammar lazily over the network at `grammar_parser()` call
 # time (not at import time), so an offline install, an air-gapped network,
 # a proxy, or an upstream outage raises `DownloadError` from an installed
 # pack instead of `ImportError` from a missing one. Forced deterministically
-# here (`monkeypatch.setattr` on the pack's own `get_parser`) rather than by
+# here (`monkeypatch.setattr` on `grammar_parser`) rather than by
 # disabling real network, per CI run 30592244731 (2026-07-31, main) where
 # this exact exception escaped `_get_extractor_and_tree` uncaught.
 
 
 def _make_download_error_parser(message: str):
-    """A `get_parser` replacement that always raises `DownloadError`."""
+    """A `grammar_parser` replacement that always raises `DownloadError`."""
     from tree_sitter_language_pack import DownloadError
 
     def _raise(_name: str) -> None:
@@ -126,10 +126,12 @@ def _make_download_error_parser(message: str):
 def test_download_error_falls_back_instead_of_raising(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import tree_sitter_language_pack as tslp
+    from mcp_server.core import ast_parser
 
     monkeypatch.setattr(
-        tslp, "get_parser", _make_download_error_parser("Failed to fetch manifest")
+        ast_parser,
+        "grammar_parser",
+        _make_download_error_parser("Failed to fetch manifest"),
     )
     assert _get_extractor_and_tree("python", b"def f():\n    pass\n") is None
 
@@ -141,11 +143,11 @@ def test_download_error_logs_language_and_reason(
     """The signal itself is asserted, not just the absence of a crash
     (coding-standards.md §13.1 F1): an operator must be able to tell which
     language failed and why from the log alone."""
-    import tree_sitter_language_pack as tslp
+    from mcp_server.core import ast_parser
 
     monkeypatch.setattr(
-        tslp,
-        "get_parser",
+        ast_parser,
+        "grammar_parser",
         _make_download_error_parser(
             "Failed to fetch manifest from https://example.invalid"
         ),
@@ -171,10 +173,12 @@ def test_download_error_degrades_through_parse_file_ast(
     the third-party exception, and still returns the same valid
     `FileAnalysis` shape the regex fallback produces for a missing
     install."""
-    import tree_sitter_language_pack as tslp
+    from mcp_server.core import ast_parser
 
     monkeypatch.setattr(
-        tslp, "get_parser", _make_download_error_parser("Failed to fetch manifest")
+        ast_parser,
+        "grammar_parser",
+        _make_download_error_parser("Failed to fetch manifest"),
     )
     result = parse_file_ast("demo.py", b"def f():\n    pass\n")
     assert result.path == "demo.py"

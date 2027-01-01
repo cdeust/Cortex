@@ -246,7 +246,7 @@ runs:
 
     - name: Resolve tree-sitter cache directory
       shell: bash
-      run: echo "TREE_SITTER_CACHE_DIR=$(python -c 'from tree_sitter_language_pack import cache_dir; print(cache_dir())')" >> "$GITHUB_ENV"
+      run: echo "TREE_SITTER_CACHE_DIR=$(python -c 'from tree_sitter_language_pack import Pack; print(Pack.default().cache_dir())')" >> "$GITHUB_ENV"
 
     - name: Cache tree-sitter grammars
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -260,7 +260,7 @@ runs:
       shell: bash
       run: |
         for attempt in 1 2 3 4 5; do
-          python -c "from mcp_server.core.ast_parser import AST_SUPPORTED; from tree_sitter_language_pack import prefetch; prefetch(sorted(AST_SUPPORTED))" && exit 0
+          python -c "from mcp_server.core.ast_parser import AST_SUPPORTED; from tree_sitter_language_pack import Pack; Pack.default().prefetch(sorted(AST_SUPPORTED))" && exit 0
           echo "tree-sitter grammar prefetch attempt ${attempt} failed; retrying in $((attempt * 10))s" >&2
           sleep $((attempt * 10))
         done

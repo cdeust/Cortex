@@ -12,9 +12,9 @@ pytestmark = pytest.mark.skipif(not is_available(), reason="tree-sitter unavaila
 
 
 def _calls(source: bytes) -> dict[str, list[str]]:
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
-    root = get_parser("python").parse(source).root_node
+    root = grammar_parser("python").parse(source).root_node
     assert not root.has_error
     return extract_calls_per_function(root, source)
 
@@ -121,10 +121,10 @@ def test_reindexed_resolved_edges_include_function_method_and_class_registration
 
 
 def test_call_collector_keeps_its_deduplication_contract() -> None:
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
     from mcp_server.core.ast_extractors import _collect_call_basenames
 
     source = b"work(); work(); other(); work()"
-    root = get_parser("python").parse(source).root_node
+    root = grammar_parser("python").parse(source).root_node
     assert _collect_call_basenames(root, source) == ["work", "other"]

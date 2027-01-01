@@ -26,9 +26,9 @@ pytestmark = pytest.mark.skipif(
 
 
 def _imports(language: str, source: bytes, extractor) -> list[tuple[str, bool]]:
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
-    root = get_parser(language).parse(source).root_node
+    root = grammar_parser(language).parse(source).root_node
     return [(i.module, i.is_relative) for i in extractor(root, source)]
 
 
@@ -253,6 +253,14 @@ class TestRustImports:
 
         assert _imports("rust", b"use crate::a::b;\n", extract_rust_imports) == [
             ("crate::a::b", False)
+        ]
+
+    def test_the_attribute_of_a_use_is_not_part_of_the_module(self) -> None:
+        from mcp_server.core.ast_extractors_extra import extract_rust_imports
+
+        source = b"#[cfg(test)] // why\npub(crate) use crate::a::b;\n"
+        assert _imports("rust", source, extract_rust_imports) == [
+            ("pub(crate) crate::a::b", False)
         ]
 
 

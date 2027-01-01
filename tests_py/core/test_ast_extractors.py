@@ -25,9 +25,9 @@ def helper():
 """
         if _HAS_TREE_SITTER:
             from mcp_server.core.ast_extractors import extract_python_definitions
-            from tree_sitter_language_pack import get_parser
+            from mcp_server.core.ast_parser import grammar_parser
 
-            tree = get_parser("python").parse(code)
+            tree = grammar_parser("python").parse(code)
             defs = extract_python_definitions(tree.root_node, code)
             names = [d.name for d in defs]
             assert "handle_request" in names
@@ -48,9 +48,9 @@ class Outer:
 """
         if _HAS_TREE_SITTER:
             from mcp_server.core.ast_extractors import extract_python_definitions
-            from tree_sitter_language_pack import get_parser
+            from mcp_server.core.ast_parser import grammar_parser
 
-            tree = get_parser("python").parse(code)
+            tree = grammar_parser("python").parse(code)
             defs = extract_python_definitions(tree.root_node, code)
             names = [d.name for d in defs]
             assert "Outer" in names
@@ -64,9 +64,9 @@ class Outer:
         code = b"async def fetch_data(url: str) -> dict:\n    pass\n"
         if _HAS_TREE_SITTER:
             from mcp_server.core.ast_extractors import extract_python_definitions
-            from tree_sitter_language_pack import get_parser
+            from mcp_server.core.ast_parser import grammar_parser
 
-            tree = get_parser("python").parse(code)
+            tree = grammar_parser("python").parse(code)
             defs = extract_python_definitions(tree.root_node, code)
             assert any(d.name == "fetch_data" for d in defs)
         else:
@@ -88,9 +88,9 @@ export class Router {
 """
         if _HAS_TREE_SITTER:
             from mcp_server.core.ast_extractors import extract_js_definitions
-            from tree_sitter_language_pack import get_parser
+            from mcp_server.core.ast_parser import grammar_parser
 
-            tree = get_parser("javascript").parse(code)
+            tree = grammar_parser("javascript").parse(code)
             defs = extract_js_definitions(tree.root_node, code)
             names = [d.name for d in defs]
             assert "Router" in names
@@ -107,9 +107,9 @@ export type Options = { verbose: boolean; };
 """
         if _HAS_TREE_SITTER:
             from mcp_server.core.ast_extractors import extract_js_definitions
-            from tree_sitter_language_pack import get_parser
+            from mcp_server.core.ast_parser import grammar_parser
 
-            tree = get_parser("typescript").parse(code)
+            tree = grammar_parser("typescript").parse(code)
             defs = extract_js_definitions(tree.root_node, code)
             kinds = {d.name: d.kind for d in defs}
             assert kinds.get("Config") == "interface"
@@ -138,9 +138,9 @@ func NewServer(port int) *Server {
 """
         if _HAS_TREE_SITTER:
             from mcp_server.core.ast_extractors_extra import extract_go_definitions
-            from tree_sitter_language_pack import get_parser
+            from mcp_server.core.ast_parser import grammar_parser
 
-            tree = get_parser("go").parse(code)
+            tree = grammar_parser("go").parse(code)
             defs = extract_go_definitions(tree.root_node, code)
             names = [d.name for d in defs]
             assert "Server" in names
@@ -158,9 +158,9 @@ class TestWalkType:
     """
 
     def _js_root(self, code: bytes):
-        from tree_sitter_language_pack import get_parser
+        from mcp_server.core.ast_parser import grammar_parser
 
-        return get_parser("javascript").parse(code).root_node
+        return grammar_parser("javascript").parse(code).root_node
 
     def test_deep_nesting_does_not_exhaust_the_interpreter_stack(self) -> None:
         """Regression: the recursive form raised RecursionError at AST depth
