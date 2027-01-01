@@ -58,7 +58,7 @@ So on PostgreSQL a memory that the search found by another form of a word can st
 | many projects | 0.24 s | 0.30 s | 1.41 s | 1.57 s |
 | one project | 0.19 s | 0.35 s | 0.48 s | 0.59 s |
 
-Tests: `tests_py/shared/test_lexical_query.py` (the rule against FTS5 itself), `tests_py/infrastructure/test_sqlite_prompt_search.py`, `tests_py/hooks/test_auto_recall_prompt_words.py`.
+Tests: `tests_py/shared/test_lexical_query.py` (the rule against FTS5 itself), `tests_py/infrastructure/test_word_search_order.py`, `tests_py/infrastructure/test_sqlite_prompt_search.py`, `tests_py/hooks/test_auto_recall_prompt_words.py`.
 
 Limits: accents of the Greek alphabet are ignored by `words_held` and not by SQLite. PostgreSQL's index does not hold the parts of identifiers, so a memory known only by them is not found there: `words_held` counts them once another word has found it. SQLite still leaves out stale memories that PostgreSQL shows with a mark.
 
