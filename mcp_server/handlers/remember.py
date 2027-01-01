@@ -372,7 +372,7 @@ async def _handler_impl(
         action, mid = try_curation(
             content, embedding, force, store, emb_engine, tags, mod["heat"]
         )
-        if action == "merge" and mid is not None:
+        if action == "merge":
             keep_files_of(store, mid, content, directory)
             # Mood signal still updates on merge — the user authored the content,
             # whether we keep it as a new row or fold it into an existing one.

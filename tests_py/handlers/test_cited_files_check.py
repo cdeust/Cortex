@@ -121,15 +121,17 @@ async def test_a_merge_records_the_files_it_adds_and_keeps_the_older_state(
     store = get_shared_store()
     before = cited_files_of(store, [memory])[memory]["config/settings.py"]
     (repo / "config" / "settings.py").write_text("TTL = 9999\n")
-    (repo / "config" / "queue.py").write_text("SIZE = 10\n")
+    (repo / "config" / "workers.py").write_text("SIZE = 10\n")
     monkeypatch.setattr(remember, "try_curation", lambda *_: ("merge", memory))
-    added = "`config/queue.py` bounds the queue, as `config/settings.py` does the TTL."
+    added = "`config/workers.py` bounds the pool, as `config/settings.py` does the TTL."
+    silent_failure.reset()
     answer = await remember.handler({"content": added, "directory": str(repo)})
     assert answer["memory_id"] == memory
+    assert "remember_helpers.cited_files" not in silent_failure.status()
     now = cited_files_of(store, [memory])[memory]
-    assert sorted(now) == ["config/queue.py", "config/settings.py"]
+    assert sorted(now) == ["config/settings.py", "config/workers.py"]
     assert now["config/settings.py"] == before
-    assert now["config/queue.py"].seen.present
+    assert now["config/workers.py"].seen.present
 
 
 @pytest.mark.asyncio
