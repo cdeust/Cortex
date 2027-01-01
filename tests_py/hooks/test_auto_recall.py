@@ -168,13 +168,21 @@ def test_auto_recall_injects_relevant_memory(_seeded_db: str) -> None:
 
 
 def test_a_word_the_memory_lacks_does_not_silence_the_recall(_seeded_db: str) -> None:
-    """One content word is enough, as on SQLite (ADR-1149)."""
-    result = _run_hook(
-        "can you find out why the freight delivery is late and fix it?", _seeded_db
-    )
+    """The prompt and the memory need not hold the same words (ADR-1149)."""
+    result = _run_hook("why is the freight delivery routing so late?", _seeded_db)
     assert result.returncode == 0
     assert "freight delivery routing" in result.stdout
     assert "tomatoes" not in result.stdout
+
+
+def test_a_prompt_about_something_else_is_silence(_seeded_db: str) -> None:
+    """Two words in common do not make a memory apply (ADR-1149)."""
+    result = _run_hook(
+        "rename the freight table, drop its delivery column and update the "
+        "payment tests",
+        _seeded_db,
+    )
+    assert (result.returncode, result.stdout) == (0, "")
 
 
 def test_a_prompt_of_empty_words_asks_postgresql_nothing(_seeded_db: str) -> None:

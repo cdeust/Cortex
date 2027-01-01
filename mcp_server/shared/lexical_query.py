@@ -15,6 +15,17 @@ from mcp_server.shared.text import STOPWORDS
 
 # source: ADR-0485 -- a one-letter word selects nothing.
 _MIN_TERM_CHARS = 2
+# The English words that PostgreSQL drops from ``content_tsv`` and that STOPWORDS does
+# not hold. Kept, they look like the rarest words of all: no row holds them.
+# source: ADR-1149 ; PostgreSQL 16, tsearch_data/english.stop, the Snowball list
+_DROPPED_BY_POSTGRESQL = frozenset(
+    """above after again against am any are because been before being below between
+    both did does doing don down during each few further had has having here hers
+    herself himself how is itself more most myself nor off once our ours ourselves own
+    same should such theirs themselves these those through too under until very was
+    were where while whom why yours yourself yourselves""".split()
+)
+_EMPTY_WORDS = STOPWORDS | _DROPPED_BY_POSTGRESQL
 _NOT_A_WORD = re.compile(r"\W+")
 
 
@@ -25,7 +36,7 @@ def content_words(text: str) -> list[str]:
     FTS5 or of ``to_tsquery``.
     """
     found = (w for w in _NOT_A_WORD.split(text) if len(w) >= _MIN_TERM_CHARS)
-    return list(dict.fromkeys(w for w in found if w.lower() not in STOPWORDS))
+    return list(dict.fromkeys(w for w in found if w.lower() not in _EMPTY_WORDS))
 
 
 def fts5_any_word(text: str) -> str:
@@ -40,7 +51,7 @@ def fts5_any_word_or_part(text: str) -> str:
     terms: dict[str, None] = {}
     for word in content_words(text):
         for term in (word.lower(), *split_identifier(word)):
-            if len(term) >= _MIN_TERM_CHARS and term not in STOPWORDS:
+            if len(term) >= _MIN_TERM_CHARS and term not in _EMPTY_WORDS:
                 terms[term] = None
     return " OR ".join(f'"{term}"' for term in terms)
 

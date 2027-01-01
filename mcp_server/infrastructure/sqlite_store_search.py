@@ -108,6 +108,29 @@ class SqliteSearchMixin:
         except sqlite3.Error:
             return []
 
+    def count_fts(
+        self, words: list[str], directory_ancestors: list[str] | None = None
+    ) -> tuple[dict[str, int], int]:
+        """Each word to the number of memories that hold it, and how many there are.
+
+        The same rows as ``search_fts``. precondition: every word matches ``\\w+``.
+        source: ADR-1149"""
+        scope, params = directory_scope_clause(directory_ancestors, column_prefix="m.")
+        where = f"NOT m.is_stale AND NOT m.is_benchmark {scope}"
+        total = self._conn.execute(
+            f"SELECT COUNT(*) AS n FROM current_memories m WHERE {where}",  # noqa: S608 — fixed in-code fragments; values are bound parameters (docs/ASSURANCE-CASE.md §5)
+            params,
+        ).fetchone()["n"]
+        held = {}
+        for word in words:
+            held[word] = self._conn.execute(
+                "SELECT COUNT(*) AS n FROM memories_fts "  # noqa: S608 — as above
+                "JOIN current_memories m ON m.id = memories_fts.rowid "
+                f"WHERE memories_fts MATCH ? AND {where}",
+                (f'"{word}"', *params),
+            ).fetchone()["n"]
+        return held, total
+
     def search_vectors(
         self,
         query_embedding: bytes,

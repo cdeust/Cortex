@@ -30,7 +30,7 @@ def index():
 
 def test_the_words_kept_carry_meaning_once_each_in_order():
     assert content_words("The plugin, the PLUGIN and a plugin!") == ["plugin", "PLUGIN"]
-    assert content_words("what is it, a b c?") == ["is"]
+    assert content_words("what is it, a b c?") == []
     assert content_words("après la mise à jour") == ["après", "la", "mise", "jour"]
 
 
