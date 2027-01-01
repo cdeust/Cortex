@@ -303,6 +303,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- On SQLite, a write very close to a memory is merged into it, and a close one is linked,
+  as on PostgreSQL: until now every write was a memory of its own. On both stores the
+  older memory must be of the same project and the same origin, and a merge keeps the
+  tags of both (ADR-1157). On PostgreSQL a write of one project could be merged into a
+  memory of another, and lost its tags.
+
 - A file that a memory cites and that has gone is always named by `recall` and the prompt
   hook, on every page of a long memory, for the files a merged write added too, and never
   as another file of the same name (ADR-1156). `scripts/memory_staleness_revalidate.py`

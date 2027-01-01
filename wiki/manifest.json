@@ -3787,6 +3787,10 @@
     "ADR-1156": {
       "mirror": "ADR-1156-a-memory-never-stays-silent-about-a-file-it-lost.md",
       "path": "adr/cortex/1156-a-memory-never-stays-silent-about-a-file-it-lost.md"
+    },
+    "ADR-1157": {
+      "mirror": "ADR-1157-a-write-is-merged-only-into-a-memory-of-its-own-place-and-origin.md",
+      "path": "adr/cortex/1157-a-write-is-merged-only-into-a-memory-of-its-own-place-and-origin.md"
     }
   },
   "project": "cortex",

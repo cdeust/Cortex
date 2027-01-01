@@ -217,11 +217,11 @@ class _Store:
         for r in self._rows.values():
             r.update(compression_level=0, heat=0.5, is_global=False)
 
-    def search_vectors(self, embedding, top_k=3, min_heat=0.0):  # noqa: ARG002
-        return [(1, 0.01), (2, 0.02)]
+    def find_close_memories(self, record, embedding, top_k):  # noqa: ARG002
+        return list(self._rows.values())
 
-    def get_memories_by_ids(self, ids):
-        return {mid: self._rows[mid] for mid in ids if mid in self._rows}
+    def update_memory_tags(self, mid, tags):  # noqa: ARG002
+        pass
 
     def update_memory_compression(self, mid, *args, **kwargs):  # noqa: ARG002
         self.merged_into.append(mid)
@@ -233,7 +233,12 @@ class _Store:
 def test_curation_skips_another_projects_candidate_and_merges_the_next(projects):
     store = _Store()
     action, target = try_curation(
-        "deploy target is server one", b"\x01", False, store, _Engine(), [], 0.5
+        {"content": "deploy target is server one"},
+        b"\x01",
+        False,
+        store,
+        _Engine(),
+        0.5,
     )
     assert (action, target) == ("merge", 2)
     assert store.merged_into == [2]

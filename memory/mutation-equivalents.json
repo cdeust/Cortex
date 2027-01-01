@@ -912,6 +912,166 @@
       "kind": "equivalent-by-construction",
       "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
       "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁfind_close_memories__mutmut_8",
+      "removed": "\"WITH nearest AS MATERIALIZED (\"  # noqa: S608 -- fixed schema predicate; values are bound",
+      "added": "\"with nearest as materialized (\"  # noqa: S608 -- fixed schema predicate; values are bound",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁfind_close_memories__mutmut_9",
+      "removed": "\"WITH nearest AS MATERIALIZED (\"  # noqa: S608 -- fixed schema predicate; values are bound",
+      "added": "\"WITH NEAREST AS MATERIALIZED (\"  # noqa: S608 -- fixed schema predicate; values are bound",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁfind_close_memories__mutmut_11",
+      "removed": "\"SELECT id, embedding <=> %s AS distance FROM memories \"",
+      "added": "\"select id, embedding <=> %s as distance from memories \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁfind_close_memories__mutmut_13",
+      "removed": "f\"WHERE {exact.scope_predicate(False)} AND embedding IS NOT NULL \"",
+      "added": "f\"WHERE {exact.scope_predicate(None)} AND embedding IS NOT NULL \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "`scope_predicate` only tests the truth of its argument, and `None` is as false as `False`: the same fragment comes out.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁfind_close_memories__mutmut_16",
+      "removed": "\"ORDER BY distance LIMIT %s\"",
+      "added": "\"order by distance limit %s\"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁfind_close_memories__mutmut_19",
+      "removed": "\") SELECT m.* FROM nearest JOIN memories m USING (id) \"",
+      "added": "\") select m.* from nearest join memories m using (id) \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁfind_close_memories__mutmut_20",
+      "removed": "\") SELECT m.* FROM nearest JOIN memories m USING (id) \"",
+      "added": "\") SELECT M.* FROM NEAREST JOIN MEMORIES M USING (ID) \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁfind_close_memories__mutmut_22",
+      "removed": "\"ORDER BY nearest.distance + 0\",",
+      "added": "\"order by nearest.distance + 0\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁfind_close_memories__mutmut_23",
+      "removed": "\"ORDER BY nearest.distance + 0\",",
+      "added": "\"ORDER BY NEAREST.DISTANCE + 0\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_exact.xǁPgExactMixinǁupdate_memory_tags__mutmut_6",
+      "removed": "\"UPDATE memories SET tags = %s::jsonb WHERE id = %s\",",
+      "added": "\"update memories set tags = %s::jsonb where id = %s\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_exact.xǁSqliteExactMixinǁfind_close_memories__mutmut_13",
+      "removed": "\"SELECT rowid, embedding, distance FROM memories_vec \"  # noqa: S608 -- same",
+      "added": "\"select rowid, embedding, distance from memories_vec \"  # noqa: S608 -- same",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_exact.xǁSqliteExactMixinǁfind_close_memories__mutmut_18",
+      "removed": "\"SELECT rowid, embedding, vec_distance_l2(embedding, %s) AS distance \"  # noqa: S608 -- same",
+      "added": "\"select rowid, embedding, vec_distance_l2(embedding, %s) as distance \"  # noqa: S608 -- same",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_exact.xǁSqliteExactMixinǁfind_close_memories__mutmut_27",
+      "removed": "\"JOIN memories AS m ON m.id = near.rowid ORDER BY near.distance\",",
+      "added": "\"join memories as m on m.id = near.rowid order by near.distance\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_exact.xǁSqliteExactMixinǁfind_close_memories__mutmut_28",
+      "removed": "\"JOIN memories AS m ON m.id = near.rowid ORDER BY near.distance\",",
+      "added": "\"JOIN MEMORIES AS M ON M.ID = NEAR.ROWID ORDER BY NEAR.DISTANCE\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_exact.xǁSqliteExactMixinǁupdate_memory_tags__mutmut_6",
+      "removed": "\"UPDATE memories SET tags = %s WHERE id = %s\", (json.dumps(tags), memory_id)",
+      "added": "\"update memories set tags = %s where id = %s\", (json.dumps(tags), memory_id)",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.__main__.x_main__mutmut_9",
+      "removed": "signalled = False",
+      "added": "signalled = None",
+      "kind": "equivalent-by-construction",
+      "rationale": "`signalled` is only read by `if signalled`, and `None` is as false as `False`.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.memory_exact_sql.x_predicate__mutmut_10",
+      "removed": "return cast(\"LiteralString\", f\"{text} AND {scope_predicate(sqlite, live=live)}\")",
+      "added": "return cast(None, f\"{text} AND {scope_predicate(sqlite, live=live)}\")",
+      "kind": "equivalent-by-construction",
+      "rationale": "`typing.cast` returns its second argument and never reads the first at run time (Python docs, typing.cast); the name only serves type checkers.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.memory_exact_sql.x_predicate__mutmut_14",
+      "removed": "return cast(\"LiteralString\", f\"{text} AND {scope_predicate(sqlite, live=live)}\")",
+      "added": "return cast(\"XXLiteralStringXX\", f\"{text} AND {scope_predicate(sqlite, live=live)}\")",
+      "kind": "equivalent-by-construction",
+      "rationale": "`typing.cast` returns its second argument and never reads the first at run time (Python docs, typing.cast); the name only serves type checkers.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.memory_exact_sql.x_predicate__mutmut_15",
+      "removed": "return cast(\"LiteralString\", f\"{text} AND {scope_predicate(sqlite, live=live)}\")",
+      "added": "return cast(\"literalstring\", f\"{text} AND {scope_predicate(sqlite, live=live)}\")",
+      "kind": "equivalent-by-construction",
+      "rationale": "`typing.cast` returns its second argument and never reads the first at run time (Python docs, typing.cast); the name only serves type checkers.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.memory_exact_sql.x_predicate__mutmut_16",
+      "removed": "return cast(\"LiteralString\", f\"{text} AND {scope_predicate(sqlite, live=live)}\")",
+      "added": "return cast(\"LITERALSTRING\", f\"{text} AND {scope_predicate(sqlite, live=live)}\")",
+      "kind": "equivalent-by-construction",
+      "rationale": "`typing.cast` returns its second argument and never reads the first at run time (Python docs, typing.cast); the name only serves type checkers.",
+      "issue": "#742"
     }
   ]
 }

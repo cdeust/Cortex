@@ -413,11 +413,11 @@ class _CurationFakeStore:
         self._cand = cand
         self.merged = False
 
-    def search_vectors(self, _embedding, top_k=3, min_heat=0.0):
-        return [(self._cand["id"], 0.05)]
+    def find_close_memories(self, _record, _embedding, _top_k):
+        return [self._cand]
 
-    def get_memories_by_ids(self, ids):
-        return {self._cand["id"]: self._cand} if self._cand["id"] in ids else {}
+    def update_memory_tags(self, *_a, **_k):
+        pass
 
     def update_memory_compression(self, *_a, **_k):
         self.merged = True
@@ -435,12 +435,11 @@ class TestTryCurationSupersede:
         cand = {"id": 42, "content": existing_content, "embedding": [0.1]}
         store = _CurationFakeStore(cand)
         action, mid = try_curation(
-            content=new_content,
+            record={"content": new_content},
             embedding=[0.1],
             force=False,
             store=store,
             emb_engine=_CurationFakeEngine(),
-            tags=[],
             heat=0.5,
         )
         return action, mid, store

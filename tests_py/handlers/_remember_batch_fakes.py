@@ -41,6 +41,7 @@ class BatchStore(Store):
         self.searches = []
         self.update_memory_compression = Mock()
         self.update_memory_heat = Mock()
+        self.update_memory_tags = Mock()
 
     def get_memory(self, memory_id):
         return self.rows.get(memory_id)
@@ -51,3 +52,9 @@ class BatchStore(Store):
     def search_vectors(self, embedding, **kwargs):
         self.searches.append((embedding, kwargs))
         return [(mid, 0.0) for mid in self.rows][: kwargs["top_k"]]
+
+    def find_close_memories(self, record, embedding, top_k):
+        self.searches.append(
+            (embedding, {"content": record["content"], "top_k": top_k})
+        )
+        return [{"id": mid, **row} for mid, row in self.rows.items()][:top_k]

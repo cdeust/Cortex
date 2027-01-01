@@ -366,11 +366,12 @@ async def _handler_impl(
                 "reason": "block-replica-refreshed",
             }
 
-        duplicate_id = find_exact(store, _exact_record(args or {}, request))
+        record = _exact_record(args or {}, request)
+        duplicate_id = find_exact(store, record)
         if duplicate_id is not None:
             return duplicate_response(duplicate_id)
         action, mid = try_curation(
-            content, embedding, force, store, emb_engine, tags, mod["heat"]
+            record, embedding, force, store, emb_engine, mod["heat"]
         )
         if action == "merge":
             keep_files_of(store, mid, content, directory)

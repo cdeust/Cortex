@@ -90,14 +90,17 @@ class TestMain:
         with (
             patch("mcp_server.__main__.signal.signal") as mock_signal,
             patch("mcp_server.__main__.anyio.run") as mock_anyio_run,
+            # A real os._exit(0) here would end pytest itself, as a success.
+            patch("mcp_server.__main__.os._exit", side_effect=AssertionError),
         ):
             main()
 
             # Should register SIGTERM and SIGINT handlers
-            calls = mock_signal.call_args_list
-            sig_nums = [c[0][0] for c in calls]
-            assert signal.SIGTERM in sig_nums
-            assert signal.SIGINT in sig_nums
+            handlers = {call.args for call in mock_signal.call_args_list}
+            assert handlers == {
+                (signal.SIGTERM, _shutdown),
+                (signal.SIGINT, _shutdown),
+            }
 
             # Should drive stdio via the SDK's own run_stdio_async, not a
             # Cortex-side wrapper.

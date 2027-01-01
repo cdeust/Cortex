@@ -44,12 +44,16 @@ def scope_columns() -> str:
     )
 
 
-def predicate(sqlite: bool, *, live: bool = True) -> LiteralString:
+def scope_predicate(sqlite: bool, *, live: bool = True) -> LiteralString:
+    """The rows that hold what a write's row would: same place, same origin.
+
+    Bound by ``scope_params``. An identical text is looked for among them, and so is a
+    close one that a write is merged into (ADR-1157).
+    """
     scope = " AND ".join(
         f"COALESCE({name}, {'FALSE' if default is False else repr(default)}) = %s"
         for name, default in _SCOPE
     )
-    text = "content = %s" if sqlite else "md5(content) = md5(%s) AND content = %s"
     replica = (
         "NOT EXISTS (SELECT 1 FROM json_each(tags) WHERE value = 'memory-replica')"
         if sqlite
@@ -60,13 +64,22 @@ def predicate(sqlite: bool, *, live: bool = True) -> LiteralString:
     )
     return cast(
         "LiteralString",
-        f"{text} AND {scope} AND {eligible.replace('/* replica */ TRUE', replica)}",
+        f"{scope} AND {eligible.replace('/* replica */ TRUE', replica)}",
     )
+
+
+def scope_params(data: dict[str, Any]) -> tuple[Any, ...]:
+    return tuple(data.get(name) or default for name, default in _SCOPE)
+
+
+def predicate(sqlite: bool, *, live: bool = True) -> LiteralString:
+    text = "content = %s" if sqlite else "md5(content) = md5(%s) AND content = %s"
+    return cast("LiteralString", f"{text} AND {scope_predicate(sqlite, live=live)}")
 
 
 def params(data: dict[str, Any], sqlite: bool) -> tuple[Any, ...]:
     content = (data["content"],) if sqlite else (data["content"], data["content"])
-    return content + tuple(data.get(name) or default for name, default in _SCOPE)
+    return content + scope_params(data)
 
 
 def candidates_sql(sqlite: bool) -> LiteralString:

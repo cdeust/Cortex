@@ -293,9 +293,10 @@ class TestRememberCurationDedup:
 
         store = MagicMock()
         error = RuntimeError("vector index gone")
-        store.search_vectors.side_effect = error
+        store.find_close_memories.side_effect = error
+        record = {"content": "content"}
         with pytest.raises(RuntimeError, match="vector index gone") as caught:
-            try_curation("content", [0.1, 0.2], False, store, MagicMock(), [], 0.5)
+            try_curation(record, [0.1, 0.2], False, store, MagicMock(), 0.5)
         assert caught.value is error
         assert "remember_helpers.curation_dedup" not in silent_failure.status()
 

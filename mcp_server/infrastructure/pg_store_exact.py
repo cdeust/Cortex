@@ -6,6 +6,7 @@ source: https://www.postgresql.org/docs/current/explicit-locking.html
 
 from __future__ import annotations
 
+import json
 from contextlib import contextmanager
 from typing import Any, Iterator
 
@@ -37,6 +38,35 @@ class PgExactMixin(PgStoreHost):
             return None
         with self.acquire_interactive() as conn:
             return exact.find_on(conn, data, False)
+
+    def find_close_memories(
+        self, data: dict[str, Any], embedding: bytes, top_k: int
+    ) -> list[dict[str, Any]]:
+        """The ``top_k`` rows nearest to a write among those of its own scope.
+
+        postcondition: live rows with their vector, nearest first.
+        source: ADR-1157"""
+        if exact.bypass(data):
+            return []
+        # source: ADR-1105 — relaxed_order iterative scan, re-sorted outside
+        # a materialized CTE (pgvector README; "+ 0" for PostgreSQL 17+).
+        rows = self._execute(
+            "WITH nearest AS MATERIALIZED ("  # noqa: S608 -- fixed schema predicate; values are bound
+            "SELECT id, embedding <=> %s AS distance FROM memories "
+            f"WHERE {exact.scope_predicate(False)} AND embedding IS NOT NULL "
+            "ORDER BY distance LIMIT %s"
+            ") SELECT m.* FROM nearest JOIN memories m USING (id) "
+            "ORDER BY nearest.distance + 0",
+            (self._bytes_to_vector(embedding), *exact.scope_params(data), top_k),
+        ).fetchall()
+        return [self._normalize_memory_row(row) for row in rows]
+
+    def update_memory_tags(self, memory_id: int, tags: list[str]) -> None:
+        self._execute(
+            "UPDATE memories SET tags = %s::jsonb WHERE id = %s",
+            (json.dumps(tags), memory_id),
+        )
+        self._conn.commit()
 
     def insert_memory_exact(self, data: dict[str, Any]) -> tuple[int, bool]:
         if exact.bypass(data):

@@ -16,17 +16,11 @@ def test_second_vector_search_failure_stops_remember_before_insert(monkeypatch):
     store = SqliteMemoryStore(db_path=":memory:")
     try:
         assert store.has_vec, "CI installs sqlite-vec; vector coverage must run"
-        original_search = store.search_vectors
-        calls = []
         error = RuntimeError("dedup search unavailable")
-
-        def search(*args, **kwargs):
-            calls.append(kwargs)
-            if len(calls) == 2:
-                raise error
-            return original_search(*args, **kwargs)
-
-        monkeypatch.setattr(store, "search_vectors", search)
+        gate = MagicMock(side_effect=store.search_vectors)
+        dedup = MagicMock(side_effect=error)
+        monkeypatch.setattr(store, "search_vectors", gate)
+        monkeypatch.setattr(store, "find_close_memories", dedup)
         monkeypatch.setattr(remember, "_get_store", lambda: store)
         monkeypatch.setattr(remember, "_resolve_domain", lambda *_args: "fixture")
         engine = MagicMock()
@@ -51,9 +45,9 @@ def test_second_vector_search_failure_stops_remember_before_insert(monkeypatch):
             )
 
         assert caught.value is error
-        assert len(calls) == 2
-        assert calls[0]["heads_only"] is True
-        assert "heads_only" not in calls[1]
+        gate.assert_called_once()
+        assert gate.call_args.kwargs["heads_only"] is True
+        dedup.assert_called_once()
         insert.assert_not_called()
     finally:
         store.close()
