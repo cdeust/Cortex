@@ -10,7 +10,10 @@ from datetime import datetime, timezone
 import pytest
 
 from mcp_server.handlers import recall, remember, remember_helpers, validate_memory
-from mcp_server.handlers.cited_files_check import observe_cited_files
+from mcp_server.handlers.cited_files_check import (
+    observe_cited_files,
+    tell_changed_files,
+)
 from mcp_server.hooks.auto_recall import _format_injection, _mark_changed
 from mcp_server.infrastructure.cited_files import cited_files_of
 from mcp_server.infrastructure.memory_store import get_shared_store
@@ -137,6 +140,17 @@ def test_what_was_not_seen_is_not_recorded(repo, monkeypatch):
     assert observe_cited_files(text, str(repo / "absent")) == {}
     monkeypatch.chdir(repo)
     assert observe_cited_files(text, "")["config/settings.py"].root == os.getcwd()
+
+
+def test_recall_asks_the_store_only_about_memories_that_cite_a_file():
+    class Store:
+        """Fails on any use."""
+
+    found = [{"memory_id": 1, "content": "We chose the smaller index."}]
+    tell_changed_files(found, Store())
+    assert found == [{"memory_id": 1, "content": "We chose the smaller index."}]
+    with pytest.raises(AttributeError):
+        tell_changed_files([{"memory_id": 2, "content": "See src/a.py."}], Store())
 
 
 @pytest.mark.asyncio

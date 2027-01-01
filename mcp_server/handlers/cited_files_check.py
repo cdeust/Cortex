@@ -82,8 +82,14 @@ def tell_changed_files(memories: list[dict[str, Any]], store: MemoryStore) -> No
     """Add ``cited_files`` to each memory whose files changed or went.
 
     Adds one key, only when there is something to tell; never reorders, drops
-    or writes. A memory with no recorded file is left as it is."""
-    by_id = {int(m.get("memory_id") or m["id"]): m for m in memories}
+    or writes. The store is asked only about the memories that cite a file."""
+    by_id = {
+        memory["memory_id"] if "memory_id" in memory else memory["id"]: memory
+        for memory in memories
+        if extract_file_references(memory.get("content") or "")
+    }
+    if not by_id:
+        return
     for memory_id, recorded in cited_files_of(store, by_id).items():
         memory = by_id[memory_id]
         found = changed_since(memory.get("content") or "", recorded, look_at)
