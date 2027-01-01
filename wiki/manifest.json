@@ -3755,6 +3755,22 @@
     "ADR-1146": {
       "mirror": "ADR-1146-the-codex-drain-hashes-a-relative-rollout-in-the-job-directory-and-rescans.md",
       "path": "adr/cortex/1146-the-codex-drain-hashes-a-relative-rollout-in-the-job-directory-and-rescans.md"
+    },
+    "ADR-1149": {
+      "mirror": "ADR-1149-one-content-word-is-enough-on-both-stores.md",
+      "path": "adr/cortex/1149-one-content-word-is-enough-on-both-stores.md"
+    },
+    "ADR-1150": {
+      "mirror": "ADR-1150-the-file-priming-hook-closes-its-store-before-it-exits.md",
+      "path": "adr/cortex/1150-the-file-priming-hook-closes-its-store-before-it-exits.md"
+    },
+    "ADR-1151": {
+      "mirror": "ADR-1151-sqlite-recall-filters-before-it-cuts-its-lists.md",
+      "path": "adr/cortex/1151-sqlite-recall-filters-before-it-cuts-its-lists.md"
+    },
+    "ADR-1154": {
+      "mirror": "ADR-1154-the-decay-boundary-test-fills-the-pool-before-it-reads-it.md",
+      "path": "adr/cortex/1154-the-decay-boundary-test-fills-the-pool-before-it-reads-it.md"
     }
   },
   "project": "cortex",

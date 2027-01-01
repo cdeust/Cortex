@@ -35,8 +35,20 @@ def store():
 
 
 def test_decay_releases_transaction_and_pool_before_yield(store):
+    # Fill both pools before their first client. A client that finds a pool empty
+    # makes it open one more connection: until that one is ready, pool_size counts
+    # it and pool_available does not, and register_vector leaves it idle in
+    # transaction between two catalogue reads. Neither is the generator's doing.
+    # source: psycopg_pool 3.3.4, ConnectionPool._maybe_grow_pool and wait;
+    # psycopg 3.3.5, TypeInfo._fetch.
+    store.interactive_pool.wait()
+    store.batch_pool.wait()
     for index in range(3):
         store.insert_memory({"content": f"decay boundary {index}"})
+    # A request to a pool still opening its first connection makes it open a
+    # second one, which both checks below mistake for one the generator holds.
+    # Once the pool is ready, the generator's requests open none (ADR-1154).
+    store.batch_pool.wait()
     chunks = store.iter_memories_for_decay(chunk_size=1)
     try:
         assert len(next(chunks)) == 1

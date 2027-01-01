@@ -34,6 +34,7 @@ from mcp_server.infrastructure.sqlite_store_recall_signals import VEC0_K_MAX
 _DIM = 384
 _DOMAIN = "tie-limits"
 _VECTOR_ONLY = {"vector": 1.0, "fts": 0.0, "heat": 0.0, "recency": 0.0}
+_ALL = (0.0, None, None)  # the recall filters: no heat floor, domain or directory
 _HEAT_ONLY = {"vector": 0.0, "fts": 0.0, "heat": 1.0, "recency": 0.0}
 # source: handlers/recall.py schema maximum max_results 100 -> top_k 300 ->
 # store pool 300 * 10 = 3000 (review 1 of #760, B1).
@@ -99,7 +100,7 @@ def test_vector_boundary_group_past_k_max_is_kept(store):
     for i in range(_LARGE_POOL - 1):
         _insert(store, _scaled_axis(1.0 + 0.001 * i))
     _insert(store, _scaled_axis(1.0 + 0.001 * _LARGE_POOL), n=2)
-    credits = store._signal_vector(_scaled_axis(1.0), 1.0, 60, _LARGE_POOL)
+    credits = store._signal_vector(_scaled_axis(1.0), 1.0, 60, _LARGE_POOL, _ALL)
     assert len(credits) == _LARGE_POOL + 1
     tied = sorted(c for _, c in credits)[:2]
     assert tied[0] == tied[1]
@@ -107,7 +108,7 @@ def test_vector_boundary_group_past_k_max_is_kept(store):
 
 def test_identical_embeddings_beyond_k_max_all_score(store):
     _insert(store, _scaled_axis(1.0), n=_IDENTICAL)
-    credits = store._signal_vector(_scaled_axis(2.0), 1.0, 60, 100)
+    credits = store._signal_vector(_scaled_axis(2.0), 1.0, 60, 100, _ALL)
     assert len(credits) == _IDENTICAL
     assert len({c for _, c in credits}) == 1
     rows = _recall(store, _VECTOR_ONLY, query_embedding=_scaled_axis(2.0))
@@ -119,8 +120,8 @@ def test_vector_pool_above_k_max_reads_the_scalar_distance(store):
     is scored, in the same order as the KNN ranks them."""
     for i in range(_SMALL):
         _insert(store, _scaled_axis(1.0 + 0.01 * i))
-    above = store._signal_vector(_scaled_axis(1.0), 1.0, 60, VEC0_K_MAX)
-    below = store._signal_vector(_scaled_axis(1.0), 1.0, 60, 100)
+    above = store._signal_vector(_scaled_axis(1.0), 1.0, 60, VEC0_K_MAX, _ALL)
+    below = store._signal_vector(_scaled_axis(1.0), 1.0, 60, 100, _ALL)
     assert above == below and len(above) == _SMALL
     rows = _recall(
         store, _VECTOR_ONLY, query_embedding=_scaled_axis(1.0), max_results=410
@@ -131,7 +132,9 @@ def test_vector_pool_above_k_max_reads_the_scalar_distance(store):
 def test_vector_signal_failure_is_not_swallowed(store):
     _insert(store, _scaled_axis(1.0))
     with pytest.raises(sqlite3.Error):
-        store._signal_vector(np.zeros(_DIM + 1, np.float32).tobytes(), 1.0, 60, 10)
+        store._signal_vector(
+            np.zeros(_DIM + 1, np.float32).tobytes(), 1.0, 60, 10, _ALL
+        )
 
 
 class _PlaceholderCounter:

@@ -704,6 +704,30 @@
       "kind": "equivalent-by-construction",
       "rationale": "SQL key words are case-insensitive (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words). Only the key words change case; the quoted literals 'end', 'value' and 'infinity' are untouched, so PostgreSQL parses the same CASE expression.",
       "issue": "#717"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_recall_signals.xǁSqliteRecallSignalsMixinǁ_vec_pool_with_ties__mutmut_79",
+      "removed": "query, \"WHERE distance = ? ORDER BY rowid\", (boundary,), filters",
+      "added": "query, \"where distance = ? order by rowid\", (boundary,), filters",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords (https://sqlite.org/lang_keywords.html) and column names without regard to case. `distance` and `rowid` are columns of the subquery that _vec_scalar reads; here they only filter and sort, and the names returned come from its own SELECT list, so the rows are the same. The variants that change the meaning are killed by test_the_nearest_rows_whatever_the_cap_of_the_knn in tests_py/infrastructure/test_sqlite_recall_contributions.py.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_recall_signals.xǁSqliteRecallSignalsMixinǁ_vec_pool_with_ties__mutmut_80",
+      "removed": "query, \"WHERE distance = ? ORDER BY rowid\", (boundary,), filters",
+      "added": "query, \"WHERE DISTANCE = ? ORDER BY ROWID\", (boundary,), filters",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords (https://sqlite.org/lang_keywords.html) and column names without regard to case. `distance` and `rowid` are columns of the subquery that _vec_scalar reads; here they only filter and sort, and the names returned come from its own SELECT list, so the rows are the same. The variants that change the meaning are killed by test_the_nearest_rows_whatever_the_cap_of_the_knn in tests_py/infrastructure/test_sqlite_recall_contributions.py.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_search.xǁSqliteSearchMixinǁ_fts_pool__mutmut_10",
+      "removed": "(match, *values, pool + 1),",
+      "added": "(match, *values, pool + 2),",
+      "kind": "equivalent-by-construction",
+      "rationale": "The LIMIT only has to read one row past the pool. Everything after it uses rows[:pool], rows[pool - 1] and rows[pool], and the size of a tie group is counted by its own statement, so a second row past the pool is never looked at. The variant that reads too few (pool - 1) is killed by test_the_word_signal_cuts_at_the_pool_and_shares_the_credit_of_a_tie in tests_py/infrastructure/test_sqlite_recall_contributions.py.",
+      "issue": "#742"
     }
   ]
 }
