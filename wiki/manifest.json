@@ -3775,6 +3775,10 @@
     "ADR-1153": {
       "mirror": "ADR-1153-a-memory-is-checked-against-the-files-it-was-written-about.md",
       "path": "adr/cortex/1153-a-memory-is-checked-against-the-files-it-was-written-about.md"
+    },
+    "ADR-1154": {
+      "mirror": "ADR-1154-the-decay-boundary-test-fills-the-pool-before-it-reads-it.md",
+      "path": "adr/cortex/1154-the-decay-boundary-test-fills-the-pool-before-it-reads-it.md"
     }
   },
   "project": "cortex",
