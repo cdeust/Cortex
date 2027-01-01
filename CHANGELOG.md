@@ -318,8 +318,8 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 - `recall` on SQLite no longer loses a project's memories behind those of other projects: its
   vector and word lists are now cut among the memories that the caller may receive, as on
-  PostgreSQL (ADR-1151, issues #708 and #742). On 67,000 memories, 25 questions of 150 got
-  an empty answer before.
+  PostgreSQL (ADR-1151, issues #708 and #742). On 67,000 memories, with
+  the change above alone, 25 questions of 150 got an empty answer; 2 do now.
 - Dependabot keeps Docker's Python 3.14 patch and digest updates but does not
   propose Python 3.15 or newer until the locked native wheels support it.
   The Dockerfiles and wheel compatibility checks are unchanged (PRs #1034,
