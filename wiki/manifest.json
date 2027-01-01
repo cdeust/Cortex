@@ -3767,6 +3767,10 @@
     "ADR-1151": {
       "mirror": "ADR-1151-sqlite-recall-filters-before-it-cuts-its-lists.md",
       "path": "adr/cortex/1151-sqlite-recall-filters-before-it-cuts-its-lists.md"
+    },
+    "ADR-1154": {
+      "mirror": "ADR-1154-the-decay-boundary-test-fills-the-pool-before-it-reads-it.md",
+      "path": "adr/cortex/1154-the-decay-boundary-test-fills-the-pool-before-it-reads-it.md"
     }
   },
   "project": "cortex",

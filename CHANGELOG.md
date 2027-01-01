@@ -305,6 +305,11 @@ adheres to [Semantic Versioning](https://semver.org/).
   PostgreSQL (ADR-1151, issues #708 and #742). On 67,000 memories, with
   the change above alone, 25 questions of 150 got an empty answer; 2 do now.
 
+- The test that `iter_memories_for_decay` holds no transaction and no pooled connection
+  between two pages no longer fails on a loaded machine. It took the second connection
+  the pool was still opening for one the generator held; it now waits for the pool to be
+  ready first. Under load, 21 of 60 runs passed before, 60 of 60 after (ADR-1154). Tests
+  only: the product is unchanged.
 - The hook that runs after Read, Edit and Write (`preemptive_context`) closes its store
   before it exits. On PostgreSQL its open pool was collected while Python shut down and
   waited up to 5 s per thread, so Claude Code could cancel, at its limit of 5 s, a hook
