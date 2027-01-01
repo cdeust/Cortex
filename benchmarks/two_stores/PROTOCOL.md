@@ -73,6 +73,11 @@ To fill a store up to 67,000 memories, run `grow.py` on a copy of a loaded store
 `writers.py` on an empty one.
 
 These programs were written for the repository after the runs, from the scripts that made
-them. What was checked on 2027-01-01: for the hook with the floor, `bench.py` gives the same
-50 rows of 50 on each store (tuning questions); `grow.py` gives the same copies on both
-stores. Not played yet from here: the `recall` step of `bench.py`, and `writers.py`.
+them. Played again from here on 2027-01-01, they gave the same results:
+
+- `bench.py recall`, SQLite with ADR-1151, 7,137 memories: 150 rows of 150.
+- `bench.py hook`, with the floor, tuning questions: 50 rows of 50 on each store.
+- `grow.py`: the same copies on both stores.
+- `writers.py`: 240 asked, 240 said kept, 240 in the store, on each store.
+
+Not played again from here: `bench.py recall` on PostgreSQL, and both stores at 67,000.
