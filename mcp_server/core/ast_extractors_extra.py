@@ -157,8 +157,8 @@ def _rust_use_text(node: Node, source: bytes) -> str:
     The grammar of language pack 2.x holds `#[cfg(test)]`, and a comment that
     follows it, inside the declaration. They were siblings of it before.
     """
-    starts = [c for c in node.children if c.type in ("visibility_modifier", "use")]
-    start = starts[0] if starts else node
+    # The grammar gives every `use_declaration` its `use`.
+    start = next(c for c in node.children if c.type in ("visibility_modifier", "use"))
     return source[start.start_byte : node.end_byte].decode(errors="replace")
 
 
