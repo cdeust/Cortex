@@ -39,7 +39,7 @@ def heat_for_tags(tags: list[str]) -> float:
     return 0.7
 
 
-def _safe_read(path: Path, max_bytes: int = 65536) -> str:
+def _safe_read(path: Path, max_bytes: int) -> str:
     """Read a file up to max_bytes. Returns empty string on error."""
     try:
         with open(path, "r", encoding="utf-8", errors="replace") as f:

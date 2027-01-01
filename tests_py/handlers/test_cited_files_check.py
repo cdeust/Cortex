@@ -9,8 +9,11 @@ from datetime import datetime, timezone
 
 import pytest
 
+from mcp_server.core.cited_files import GONE
 from mcp_server.handlers import recall, remember, remember_helpers, validate_memory
+from mcp_server.handlers import cited_files_check
 from mcp_server.handlers.cited_files_check import (
+    all_statuses_today,
     observe_cited_files,
     tell_changed_files,
 )
@@ -84,6 +87,13 @@ async def test_a_memory_about_a_removal_stays_in_recall(repo):
 
 
 @pytest.mark.asyncio
+async def test_a_removal_the_memory_announced_is_not_told_as_a_loss(repo):
+    memory = await _write("We delete `config/settings.py` next week.", repo)
+    (repo / "config" / "settings.py").unlink()
+    assert await _told(memory) is None
+
+
+@pytest.mark.asyncio
 async def test_the_check_reads_the_memory_project_not_the_current_folder(
     repo, tmp_path, monkeypatch
 ):
@@ -140,6 +150,22 @@ def test_what_was_not_seen_is_not_recorded(repo, monkeypatch):
     assert observe_cited_files(text, str(repo / "absent")) == {}
     monkeypatch.chdir(repo)
     assert observe_cited_files(text, "")["config/settings.py"].root == os.getcwd()
+
+
+@pytest.mark.asyncio
+async def test_a_file_that_two_memories_cite_is_read_once(repo, monkeypatch):
+    ids = [await _write(_TTL, repo), await _write(f"Again: {_TTL}", repo)]
+    looked = []
+
+    def look(path, root):
+        looked.append((path, root))
+        return Seen(False)
+
+    monkeypatch.setattr(cited_files_check, "look_at", look)
+    store = get_shared_store()
+    found = all_statuses_today([store.get_memory(i) for i in ids], store, base_dir="")
+    assert found == {i: {"config/settings.py": GONE} for i in ids}
+    assert looked == [("config/settings.py", str(repo))]
 
 
 def test_recall_asks_the_store_only_about_memories_that_cite_a_file():

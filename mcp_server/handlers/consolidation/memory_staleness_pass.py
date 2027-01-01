@@ -63,7 +63,7 @@ def _mark_if_gone(
         mem["id"], content, statuses=statuses, threshold=threshold
     )
     if report.is_stale:
-        store.mark_memory_stale(mem["id"], True)
+        store.mark_memory_stale(report.memory_id, True)
         return True
     return False
 

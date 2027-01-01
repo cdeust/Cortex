@@ -85,3 +85,10 @@ def test_respects_scan_limit() -> None:
     counts = revalidate_staleness(store, _statuses, limit=4)
     assert counts["scanned"] == 4
     assert counts["marked_stale"] == 4
+
+
+def test_a_share_of_gone_files_under_the_threshold_hides_nothing() -> None:
+    memory = {"id": 1, "content": "src/here.py and src/gone.py", "is_stale": False}
+    store = _FakeStore([memory])
+    assert revalidate_staleness(store, _statuses, threshold=0.6)["marked_stale"] == 0
+    assert store.marked == []

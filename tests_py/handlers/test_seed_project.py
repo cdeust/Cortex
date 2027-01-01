@@ -168,7 +168,25 @@ def test_documents_over_the_cap_are_counted(tmp_path: Path):
 
 
 def test_a_nested_decision_keeps_its_tag(tmp_path: Path):
-    found = stage_docs(_docs_repo(tmp_path, 1), 65536)
+    root = _docs_repo(tmp_path, 1)
+    (root / "docs" / "adr" / "0001.md").write_text("The first decision.")
+    found = stage_docs(root, 65536)
     tags = {d["title"]: d["tags"][1] for d in found if "docs" in d["title"][5:]}
     assert tags[f"Doc: {Path('docs/adr/2026/ADR-000.md')}"] == "adr"
+    assert tags[f"Doc: {Path('docs/adr/0001.md')}"] == "adr"
     assert tags[f"Doc: {Path('docs/guide.md')}"] == "docs"
+    first = next(d for d in found if d["title"].endswith("0001.md"))
+    assert first["content"] == "# 0001.md\n\nThe first decision."
+
+
+def test_a_file_is_read_up_to_the_size_asked_for(tmp_path: Path):
+    root = _make_repo(tmp_path, "long")
+    (root / "README.md").write_text("x" * 1024 + "PAST THE LIMIT")
+    (root / "docs").mkdir()
+    (root / "docs" / "guide.md").write_text("y" * 1024 + "PAST THE LIMIT")
+    args = {"directory": str(root), "domain": "long", "max_file_size_kb": 1}
+    asyncio.run(handler(args))
+    rows = get_shared_store().get_memories_for_domain("long", min_heat=0.0, limit=50)
+    for start in ("xxxx", "yyyy"):
+        assert any(start in row["content"] for row in rows)
+    assert not any("PAST THE LIMIT" in row["content"] for row in rows)

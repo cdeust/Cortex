@@ -45,7 +45,7 @@ def statuses_today(
     memory: Mapping[str, Any],
     recorded: Mapping[str, CitedFile],
     *,
-    base_dir: str = "",
+    base_dir: str,
     look: Look = look_at,
 ) -> dict[str, str]:
     """Status of every file the memory cites.
@@ -53,7 +53,7 @@ def statuses_today(
     The root is ``base_dir`` when the caller gives one, else the root of the
     write, else the memory's own directory: never the folder the check
     happens to run from, unless the memory has no directory at all."""
-    content = memory.get("content") or ""
+    content = memory["content"]
     return file_statuses(
         content,
         extract_file_references(content),
@@ -65,7 +65,7 @@ def statuses_today(
 
 
 def all_statuses_today(
-    memories: list[dict[str, Any]], store: MemoryStore, *, base_dir: str = ""
+    memories: list[dict[str, Any]], store: MemoryStore, *, base_dir: str
 ) -> dict[int, dict[str, str]]:
     """``statuses_today`` of each memory, by id; each file is read once."""
     recorded = cited_files_of(store, [memory["id"] for memory in memories])
@@ -86,12 +86,12 @@ def tell_changed_files(memories: list[dict[str, Any]], store: MemoryStore) -> No
     by_id = {
         memory["memory_id"] if "memory_id" in memory else memory["id"]: memory
         for memory in memories
-        if extract_file_references(memory.get("content") or "")
+        if extract_file_references(memory["content"])
     }
     if not by_id:
         return
     for memory_id, recorded in cited_files_of(store, by_id).items():
         memory = by_id[memory_id]
-        found = changed_since(memory.get("content") or "", recorded, look_at)
+        found = changed_since(memory["content"], recorded, look_at)
         if found:
             memory["cited_files"] = found

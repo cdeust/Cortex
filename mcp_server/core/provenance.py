@@ -13,7 +13,7 @@ VERIFIABLE = "verifiable"
 UNVERIFIABLE = "unverifiable"
 
 GRADES = (VERIFIED, VERIFIABLE, UNVERIFIABLE)
-_RANK = {UNVERIFIABLE: 0, VERIFIABLE: 1, VERIFIED: 2}  # worst → best
+_WORST_FIRST = (UNVERIFIABLE, VERIFIABLE, VERIFIED)
 
 # ── Reference extraction ────────────────────────────────────────────────────
 
@@ -146,7 +146,7 @@ def grade_provenance(
             dead.append(p)
 
     for sha in commit_refs:
-        if commit_verdicts.get(sha, False):
+        if commit_verdicts.get(sha):
             outcomes.append(VERIFIED)
         else:
             outcomes.append(VERIFIABLE)
@@ -163,7 +163,7 @@ def grade_provenance(
                 uncheckable.append(url)
 
     for path, _digest in artifact_refs:
-        if artifact_verdicts.get(path, False):
+        if artifact_verdicts.get(path):
             outcomes.append(VERIFIED)
         else:
             outcomes.append(UNVERIFIABLE)
@@ -172,26 +172,22 @@ def grade_provenance(
     if has_citation:
         outcomes.append(VERIFIABLE)
 
+    counts = _ref_counts(file_refs, commit_refs, url_refs, artifact_refs, has_citation)
     if not outcomes:
         return ProvenanceReport(
             memory_id=memory_id,
             grade=UNVERIFIABLE,
-            ref_counts=_ref_counts(
-                file_refs, commit_refs, url_refs, artifact_refs, has_citation
-            ),
-            # dead_refs/uncheckable_refs are left to the dataclass defaults:
-            # restating the empty lists here duplicates the default in two
+            ref_counts=counts,
+            # dead_refs/uncheckable_refs/reason are left to the defaults:
+            # restating the defaults here duplicates the default in two
             # places and produces only equivalent mutants (issue #389).
-            reason="no_extractable_reference",
         )
 
-    grade = min(outcomes, key=lambda g: _RANK[g])
+    grade = next(grade for grade in _WORST_FIRST if grade in outcomes)
     return ProvenanceReport(
         memory_id=memory_id,
         grade=grade,
-        ref_counts=_ref_counts(
-            file_refs, commit_refs, url_refs, artifact_refs, has_citation
-        ),
+        ref_counts=counts,
         dead_refs=dead,
         uncheckable_refs=uncheckable,
         reason=_build_reason(grade, dead, uncheckable),

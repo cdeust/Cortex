@@ -63,8 +63,8 @@ def _digest(found: Path, base: Path) -> str:
 
 def look_at(path: str, root: str) -> Seen | None:
     """What a cited path is today; None when this machine cannot tell: its root
-    is not here, or the path cannot be read."""
-    base = Path(root).expanduser() if root else Path.cwd()
+    is not here, or the path cannot be read. An empty root is the current folder."""
+    base = Path(root).expanduser()
     try:
         found = find_cited_file(path, base)
         if found is not None:

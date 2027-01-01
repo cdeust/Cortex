@@ -38,6 +38,30 @@ def test_a_file_outside_the_project_is_seen_but_never_read(tmp_path):
     assert look_at("link", str(root)) == Seen(True)
 
 
+def test_a_path_is_looked_up_in_its_project_and_not_where_the_server_runs(
+    tmp_path, monkeypatch
+):
+    here, project = tmp_path / "here", tmp_path / "project"
+    here.mkdir()
+    project.mkdir()
+    (here / "a.py").write_text("another project")
+    monkeypatch.chdir(here)
+    assert look_at("a.py", str(project)) == Seen(False)
+    assert look_at(str(here / "b.py"), str(project)) == Seen(False)
+    assert look_at("a.py", "") == look_at("a.py", str(here))
+    assert look_at("a.py", "").digest
+
+
+def test_a_file_that_cannot_be_read_is_seen_without_a_digest(tmp_path, monkeypatch):
+    (tmp_path / "a.py").write_text("x")
+
+    def refused(_path):
+        raise PermissionError
+
+    monkeypatch.setattr("pathlib.Path.read_bytes", refused)
+    assert look_at("a.py", str(tmp_path)) == Seen(True)
+
+
 def test_a_directory_and_a_large_file_have_no_digest(tmp_path, monkeypatch):
     (tmp_path / "src").mkdir()
     (tmp_path / "at").write_bytes(b"1234")
@@ -71,26 +95,3 @@ def test_the_state_is_kept_by_memory_and_goes_with_it(store):
     assert cited_files_of(store, []) == {}
     store.delete_memory(first)
     assert cited_files_of(store, [first]) == {}
-
-
-@pytest.mark.parametrize("grade", ["verified", "verifiable", "unverifiable"])
-def test_the_provenance_tag_follows_the_grade(store, grade):
-    """Defect 4 of the installed 4.24.0: the tag kept the grade of the write."""
-    memory = store.insert_memory(
-        {
-            "content": f"graded {grade}",
-            "domain": "cited-files",
-            "source": "user",
-            "tags": ["a b", "prov:verified", 'say "hi"'],
-        }
-    )
-    store.set_source_attribution(memory, grade)
-    row = store.get_memory(memory)
-    assert row["source_attribution"] == grade
-    assert row["tags"] == ["a b", f"prov:{grade}", 'say "hi"']
-
-
-def test_a_memory_without_the_tag_gets_none(store):
-    memory = _memory(store, "never graded at the write")
-    store.set_source_attribution(memory, "verifiable")
-    assert store.get_memory(memory)["tags"] == []

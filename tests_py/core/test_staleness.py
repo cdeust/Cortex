@@ -122,3 +122,19 @@ def test_the_report_separates_missing_from_changed():
     assert report.changed_refs == ["a/new.py"]
     assert report.staleness_score == 0.3333
     assert report.is_stale is False
+
+
+def test_a_removal_the_memory_tells_is_listed_as_missing():
+    report = assess_staleness(1, "a/b.py", statuses={"a/b.py": REMOVAL_TOLD})
+    assert report.missing_refs == ["a/b.py"]
+
+
+def test_the_reason_names_the_first_three_files():
+    statuses = {f"a/{i}.py": GONE for i in range(4)}
+    report = assess_staleness(1, " ".join(statuses), statuses=statuses)
+    assert report.reason == "missing_files: a/0.py, a/1.py, a/2.py"
+
+
+def test_the_reason_says_when_nothing_was_looked_at():
+    assert assess_staleness(1, "no file here", statuses={}).reason == "no_refs"
+    assert assess_staleness(1, "See src/a.py").reason == "no_existence_data"

@@ -776,6 +776,54 @@
       "kind": "equivalent-by-construction",
       "rationale": "The LIMIT only has to read one row past the pool. Everything after it uses rows[:pool], rows[pool - 1] and rows[pool], and the size of a tie group is counted by its own statement, so a second row past the pool is never looked at. The variant that reads too few (pool - 1) is killed by test_the_word_signal_cuts_at_the_pool_and_shares_the_credit_of_a_tie in tests_py/infrastructure/test_sqlite_recall_contributions.py.",
       "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_record_cited_files__mutmut_7",
+      "removed": "\"INSERT INTO memory_cited_files (memory_id, path, root, present, \"",
+      "added": "\"insert into memory_cited_files (memory_id, path, root, present, \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "ADR-1153"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_record_cited_files__mutmut_8",
+      "removed": "\"INSERT INTO memory_cited_files (memory_id, path, root, present, \"",
+      "added": "\"INSERT INTO MEMORY_CITED_FILES (MEMORY_ID, PATH, ROOT, PRESENT, \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "ADR-1153"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_record_cited_files__mutmut_10",
+      "removed": "\"digest) VALUES (%s, %s, %s, %s, %s)\",",
+      "added": "\"digest) values (%s, %s, %s, %s, %s)\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "ADR-1153"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_cited_files_on__mutmut_10",
+      "removed": "\"SELECT memory_id, path, root, present, digest \"",
+      "added": "\"select memory_id, path, root, present, digest \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "ADR-1153"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_cited_files_on__mutmut_11",
+      "removed": "\"SELECT memory_id, path, root, present, digest \"",
+      "added": "\"SELECT MEMORY_ID, PATH, ROOT, PRESENT, DIGEST \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "ADR-1153"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_cited_files_on__mutmut_13",
+      "removed": "\"FROM memory_cited_files WHERE memory_id = ANY(%s)\",",
+      "added": "\"from memory_cited_files where memory_id = any(%s)\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing.",
+      "issue": "ADR-1153"
     }
   ]
 }
