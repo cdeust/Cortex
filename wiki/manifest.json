@@ -3768,6 +3768,10 @@
       "mirror": "ADR-1151-sqlite-recall-filters-before-it-cuts-its-lists.md",
       "path": "adr/cortex/1151-sqlite-recall-filters-before-it-cuts-its-lists.md"
     },
+    "ADR-1152": {
+      "mirror": "ADR-1152-postgresql-recall-no-longer-reads-every-long-text.md",
+      "path": "adr/cortex/1152-postgresql-recall-no-longer-reads-every-long-text.md"
+    },
     "ADR-1153": {
       "mirror": "ADR-1153-a-memory-is-checked-against-the-files-it-was-written-about.md",
       "path": "adr/cortex/1153-a-memory-is-checked-against-the-files-it-was-written-about.md"

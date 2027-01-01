@@ -113,6 +113,20 @@ def test_ages_stages_valence_and_protection(conn, stage, valence):
     )
 
 
+def test_the_trigram_signal_adds_no_memory_that_the_others_did_not_find(conn):
+    """ADR-1152: a tool output that looks like the question, and holds none of
+    its words, is no longer a result of its own."""
+    found = insert(conn, content="needle in the store", embedding=None)
+    insert(
+        conn,
+        content="needlework storefront",
+        embedding=None,
+        source="post_tool_capture",
+    )
+    rows = equivalent(conn, p_query_text="needle store", p_w_vector=0.0, p_w_ngram=1.0)
+    assert [row["memory_id"] for row in rows] == [found]
+
+
 def test_trigram_between_point_one_and_session_default(conn):
     text = "needle abcdefghijklmnopqrstuvwxyz"
     similarity = conn.execute("SELECT similarity(%s, 'needle')", (text,)).fetchone()[0]

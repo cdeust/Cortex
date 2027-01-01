@@ -65,7 +65,7 @@ flowchart TD
     W --> F[5-signal fusion in recall_memories]
     F --> F1[Vector cosine, pgvector]
     F --> F2[Full-text, ts_rank_cd or FTS5]
-    F --> F3[Trigram, PostgreSQL only]
+    F --> F3[Trigram of what the others found, PostgreSQL only]
     F --> F4[Effective heat]
     F --> F5[Recency]
     F1 & F2 & F3 & F4 & F5 --> RC[Recollection reranks, RRF k = 60]
@@ -91,7 +91,7 @@ Fused inside the database:
 |---|---|---|
 | Vector similarity | `infrastructure/pg_schema.py` | pgvector cosine distance between query and memory embeddings |
 | Full-text | `infrastructure/pg_schema.py` | `ts_rank_cd` on PostgreSQL, FTS5 on SQLite |
-| Trigram | `infrastructure/pg_schema.py` | `pg_trgm` similarity (PostgreSQL only) |
+| Trigram | `infrastructure/pg_schema.py` | `pg_trgm` similarity of the memories the other signals found (PostgreSQL only, ADR-1152) |
 | Thermodynamic heat | `infrastructure/pg_schema.py` | `effective_heat()`, decay computed at read time |
 | Recency | `infrastructure/pg_schema.py` | exponential decay on the memory's age |
 

@@ -175,7 +175,7 @@ re-scopes them, read them with `recall(domain="<written domain>")`.
 
 ### `recall`
 
-Retrieve memories by fusing five signals server-side (vector, full-text, trigram, heat, recency; the SQLite backend has no trigram signal), then Hopfield, HDC and spreading-activation reranks, then FlashRank.
+Retrieve memories by fusing five signals server-side (vector, full-text, trigram, heat, recency; the trigram signal scores what the others found, and the SQLite backend has none), then Hopfield, HDC and spreading-activation reranks, then FlashRank.
 
 **Input Schema:**
 

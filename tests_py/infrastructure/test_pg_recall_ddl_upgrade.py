@@ -100,7 +100,7 @@ def test_opening_a_store_installs_the_tie_keeping_pools():
     try:
         PgMemoryStore(database_url=url).close()
         with psycopg.connect(url, autocommit=True) as conn:
-            assert function_body(conn).count("ROWS WITH TIES") == 5
+            assert function_body(conn).count("ROWS WITH TIES") == 4
             recorded = conn.execute("SELECT ddl_hash FROM schema_meta").fetchone()[0]
             assert recorded == compute_ddl_hash()
     finally:

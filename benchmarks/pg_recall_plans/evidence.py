@@ -18,7 +18,6 @@ MAX_LATENCY_MS = 200
 REQUIRED_INDEXES = {
     "idx_memories_embedding",
     "idx_memories_content_tsv",
-    "idx_memories_content_trgm",
 }
 
 

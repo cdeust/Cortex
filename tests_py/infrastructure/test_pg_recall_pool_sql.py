@@ -35,7 +35,6 @@ def test_signature_return_shape_and_fusion_unchanged():
 _POOL_ORDER = {
     "vec": "c.embedding <=> p_query_emb",
     "fts": "ts_rank_cd(c.content_tsv, v_tsq) DESC",
-    "ngram": "similarity(c.content, p_query_text) DESC",
     "hot": "effective_heat(c, NOW(), v_factor) DESC",
     "recency": "c.created_at DESC",
 }
@@ -67,17 +66,16 @@ def test_common_filters_inline_and_union_materializes_only_bounded_ids():
         assert gate in eligible
     bounded = function.split("candidates AS MATERIALIZED (")[1].split("),")[0]
     assert all(
-        f"SELECT id FROM {pool}" in bounded
-        for pool in ("vec", "fts", "ngram", "hot", "recency")
+        f"SELECT id FROM {pool}" in bounded for pool in ("vec", "fts", "hot", "recency")
     )
-    assert function.count("FETCH FIRST (v_pool) ROWS WITH TIES") == 5
+    assert function.count("FETCH FIRST (v_pool) ROWS WITH TIES") == 4
     assert "LIMIT v_pool" not in function
     assert "v_pool   INT := p_max_results * 10" in function
 
 
 def test_each_pool_filters_exact_heat_before_limit_and_exposes_index_operator():
     function = RECALL_MEMORIES_LAZY_FN
-    for pool in ("vec", "fts", "ngram", "hot", "recency"):
+    for pool in ("vec", "fts", "hot", "recency"):
         query = function.split(f"    {pool} AS (")[1].split("    ),")[0]
         assert "FROM eligible c" in query
         assert query.index(
@@ -85,10 +83,18 @@ def test_each_pool_filters_exact_heat_before_limit_and_exposes_index_operator():
         ) < query.index("FETCH FIRST (v_pool)")
     assert "ORDER BY c.embedding <=> p_query_emb" in function
     assert "c.content_tsv @@ v_tsq" in function
-    assert "c.content % p_query_text" in function
-    assert "similarity(c.content, p_query_text) > 0.1" in function
-    assert "SET pg_trgm.similarity_threshold = '0.1'" in function
     assert "ORDER BY effective_heat(c, NOW(), v_factor) DESC" in function
+
+
+def test_the_trigram_signal_reads_only_what_the_other_signals_found():
+    """ADR-1152: as a pool it read nearly every long text, 72 s on 67,000."""
+    function = RECALL_MEMORIES_LAZY_FN
+    signal = function.split("    ngram AS (")[1].split("    ),")[0]
+    assert "FROM candidates c" in signal
+    assert "similarity(c.content, p_query_text)" in signal
+    assert function.count("similarity(c.content") == 1
+    assert "content %" not in function
+    assert "pg_trgm.similarity_threshold" not in function
 
 
 def test_partial_indexes_match_nullable_source_and_current_predicates():
