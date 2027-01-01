@@ -128,9 +128,9 @@ def test_no_wide_row_is_sorted_so_nothing_spills_to_disk(store):
         pg._conn.execute("ROLLBACK")
     assert "external merge" in spilled_before, spilled_before  # the premise
     assert "external merge" not in spilled_after, spilled_after
-    # Every live row is read to be sorted: only the three columns may come along.
-    scanned = re.search(r"Seq Scan on memories .*?width=(\d+)", spilled_after)
-    assert scanned and int(scanned[1]) == _NARROW, spilled_after
+    # The inner sort sees every live row: only the three columns may come along.
+    inner_sorts = re.findall(r"->  Sort  \(.*?width=(\d+)\)", spilled_after)
+    assert inner_sorts == [str(_NARROW)], spilled_after
 
 
 def _plan(pg, sql: str) -> str:
