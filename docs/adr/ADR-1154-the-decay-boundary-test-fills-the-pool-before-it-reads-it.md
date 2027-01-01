@@ -28,7 +28,7 @@ A connection given back is not part of the cause. `_putconn` hands it to a worke
 
 ## Decision
 
-The test calls `wait()` on the interactive pool and on the batch pool before it uses either. Each then holds its minimum of ready connections, no request queues, and no pool grows. Both checks stay as they were, and are read once, at the yield.
+The test calls `wait()` on the interactive pool and on the batch pool before it uses either. Each then holds its minimum of ready connections, no request queues, and no pool grows. Both checks stay, the counters for both pools, and a third reads the store's main connection. Each is read once, at the yield.
 
 Set aside: reading the counters until they agree. It leaves the transaction check as unstable as before, and it would accept a generator that gives its connection back after the yield.
 
@@ -60,6 +60,13 @@ The test still fails on a generator that holds something across the yield, 12 ru
 The fourth one gives the same `1 == 2` as the false alarm did: until now a real defect of that kind could be taken for it.
 
 Pull request 1151 measured the same on its side: under 8 loops, 34 failures of 60 before and none of 60 after; with a random delay of up to 0.5 s on each connection, 39 of 40 before, 39 of 40 with the batch pool alone, none of 40 with both.
+
+These two checks left out two connections that the generator could hold: one of the interactive pool, whose counters were not read, and the store's main connection, `store._conn`, which runs the transaction query and is left out of it. The test now reads the counters of both pools and the transaction status of `store._conn`. Same day and environment, idle:
+
+| Generator changed to | Two checks | Now | Check that fails |
+| --- | --- | --- | --- |
+| yield inside `interactive_pool.connection()` | accepted, 30 of 30 | refused, 30 of 30 | counters, `1 == 2` |
+| yield inside `store._conn.transaction()` | accepted, 30 of 30 | refused, 30 of 30 | status, `INTRANS == IDLE` |
 
 Two limits. `wait()` needs a minimum of one connection: with `CORTEX_MEMORY_POOL_BATCH_MIN=0` or `CORTEX_MEMORY_POOL_INTERACTIVE_MIN=0` it returns at once, and the pool grows as before. If a pool gets a `reset` callback, a connection given back becomes available a moment later, and the counters check must wait for it.
 

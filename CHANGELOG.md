@@ -398,14 +398,14 @@ adheres to [Semantic Versioning](https://semver.org/).
   the page reads `current` on them.
 - `test_decay_releases_transaction_and_pool_before_yield` no longer fails on a loaded
   machine. Changed: the test waits for the interactive and the batch pool to be filled
-  before their first client; its two assertions are unchanged. Reason: a client that
-  finds a psycopg pool empty makes it open one more connection, and until that one is
-  ready it counts in `pool_size` but not in `pool_available`, and is idle in transaction
-  while `register_vector` reads the catalogue (`psycopg_pool` 3.3.4, `_maybe_grow_pool`;
-  psycopg 3.3.5, `TypeInfo._fetch`). Result, measured on 2027-01-01 (PostgreSQL 18.6,
-  4 cores, 8 busy loops, 60 runs): 34 failures before, 0 after; three generators that
-  keep their connection or a transaction during the yield fail 360 runs out of 360
-  (ADR-1154).
+  before their first client. Reason: a client that finds a psycopg pool empty makes it
+  open one more connection, and until that one is ready it counts in `pool_size` but not
+  in `pool_available`, and is idle in transaction while `register_vector` reads the
+  catalogue (`psycopg_pool` 3.3.4, `_maybe_grow_pool`; psycopg 3.3.5, `TypeInfo._fetch`).
+  Result, measured on 2027-01-01 (PostgreSQL 18.6, 4 cores, 8 busy loops): 34 of 60 runs
+  failed before, 0 of 60 after. The test now also reads the counters of the interactive
+  pool and the state of the store's main connection: it accepted a generator that held
+  either across the yield, and refuses it now (ADR-1154).
 - Test isolation of the wiki tables (issue #715): the between-test cleanup
   (`tests_py/_store_cleanup.py`) now clears `wiki.citations` and `wiki.pages`, so a
   page row one handler test wrote no longer survives into the next test that reads
