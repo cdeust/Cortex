@@ -46,6 +46,8 @@ ADR-1153 compares the files a memory cites with their state at the write. The re
 
 The six cases, played again, are told or run. Query of point 6, 3,000 memories on PostgreSQL 18.6, two runs each: 3.7 and 3.6 s before, 0.4 and 0.3 s now, the same memories and the same heats (largest difference 5e-6, the time between the two runs).
 
+Cases 1 to 5 were also played on Cortex installed as a plugin (`claude plugin install`, its own server, 2027-01-01), the version before and this one, on SQLite and on the plugin's own PostgreSQL. Cases 1 to 4 fail before and hold now on both stores. Case 5 fails before and holds now on PostgreSQL. It cannot arise on SQLite, where a write is never merged: `try_curation` compares the vector of each candidate's row, and the table `memories` of SQLite has none. That difference between the stores is older than this decision and is not corrected here.
+
 The figures of ADR-1153 do not move: its measure compares trees of git and uses neither the lookup of point 3 nor the message of point 2.
 
 Consequence of point 2: a memory that announced a removal ("we delete config/settings.py next week") now says that the file is gone. It is true, and the memory is still not hidden.
