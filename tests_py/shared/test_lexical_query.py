@@ -92,12 +92,14 @@ _TEXTS = [
     "recall auto",
     "HTTPServer2 answers on the caf\u00e9's port; re\u0301sume\u0301 \u00c9COLE",
     "__init__ and __",
+    "the Stra\u00dfe is closed",
     "\u041f\u0440\u0438\u0432\u0435\u0442 \u65e5\u672c na\u00efve",
     "",
 ]
 _ASKED = (
     "normalizepaymentamount payment amount values value auto_recall recall auto py "
     "http server httpserver2 2 cafe caf\u00e9 resume r\u00e9sum\u00e9 \u00e9cole ecole "
+    "strasse stra\u00dfe "
     "__init__ init __ \u043f\u0440\u0438\u0432\u0435\u0442 \u65e5\u672c naive"
 ).split()
 

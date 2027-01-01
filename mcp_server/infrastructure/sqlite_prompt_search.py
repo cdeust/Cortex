@@ -15,7 +15,7 @@ from mcp_server.shared.lexical_query import fts5_any_word
 
 def _visible(ancestors: list[str]) -> tuple[str, tuple[str, ...]]:
     """What a memory must be for the hook to show it, and the bound values."""
-    scope, params = directory_scope_clause(ancestors, column_prefix="m.")
+    scope, params = directory_scope_clause(ancestors)
     return f"NOT m.is_stale AND NOT m.is_benchmark {scope}", params
 
 

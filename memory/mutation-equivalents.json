@@ -856,6 +856,14 @@
       "kind": "equivalent-by-construction",
       "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
       "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.shared.lexical_query.x__as_indexed__mutmut_15",
+      "removed": "return \"\".join(f\" {token} \" for token in _FTS5_TOKEN.findall(bare))",
+      "added": "return \"XXXX\".join(f\" {token} \" for token in _FTS5_TOKEN.findall(bare))",
+      "kind": "equivalent-by-construction",
+      "rationale": "words_held is the only caller and passes both the text and each word through this function, so the separator stands between two tokens on both sides or on neither. Each token keeps its own spaces, and the added separator is in upper case where every token is in lower case, so it is never taken for a word.",
+      "issue": "#742"
     }
   ]
 }
