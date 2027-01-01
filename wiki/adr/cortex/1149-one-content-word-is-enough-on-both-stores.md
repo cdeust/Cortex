@@ -82,6 +82,8 @@ Before the rarest words were searched first, PostgreSQL took 4.3 s on one projec
 
 Four sessions writing 60 memories each at the same time through `remember`: 240 of 240 kept on each store.
 
+The `recall` tool on SQLite, 7,137 memories, same 150 questions (reciprocal rank, PostgreSQL 0.878): 0.827 before, 0.879 with this rule. SQLite − PostgreSQL goes from −0.051 [−0.092, −0.015] to +0.001 [−0.024, +0.025]. That did not hold on 67,000 memories, for a reason that ADR-1151 corrects.
+
 Limits: conversations, not code; one machine of 4 cores; the questions are in English; the floor was not tried on a store that a person filled over months.
 
 Known risks: more rows are ranked, so the hook is slower on a large store (measured above); PostgreSQL's `ts_rank_cd` does not weigh rare words as `bm25` does, so the order can differ.

@@ -21,13 +21,18 @@ MEASURES: dict[str, Callable[[Row], float]] = {
     "reciprocal rank": lambda r: 1 / int(r["rank"]) if r["rank"] else 0.0,
     "shown in the wrong project": lambda r: float(r["shown_in_wrong_project"] != "0"),
 }
+Arm = tuple[str, str, str]  # store, version, memories
+_SMALL, _LARGE = "7137", "67000"
 # source: PROTOCOL.md, the comparisons written before the results
-PAIRS = [
-    ("hook", ("postgresql", "floor"), ("postgresql", "before")),
-    ("hook", ("sqlite", "floor"), ("sqlite", "before")),
-    ("recall", ("sqlite", "one-word"), ("postgresql", "before")),
-    ("recall", ("sqlite", "before"), ("postgresql", "before")),
-    ("recall", ("sqlite", "one-word"), ("sqlite", "before")),
+PAIRS: list[tuple[str, Arm, Arm]] = [
+    ("hook", ("postgresql", "floor", _SMALL), ("postgresql", "before", _SMALL)),
+    ("hook", ("sqlite", "floor", _SMALL), ("sqlite", "before", _SMALL)),
+    ("recall", ("sqlite", "before", _SMALL), ("postgresql", "before", _SMALL)),
+    *(
+        ("recall", ("sqlite", version, size), ("postgresql", "before", size))
+        for version in ("one-word", "filter-first")
+        for size in (_SMALL, _LARGE)
+    ),
 ]
 
 
@@ -43,10 +48,11 @@ def interval(differences: list[float]) -> tuple[float, float, float]:
 
 
 def main(path: Path) -> None:
-    arms: dict[tuple[str, str, str], dict[str, Row]] = {}
+    arms: dict[tuple[str, ...], dict[str, Row]] = {}
     with path.open(newline="") as lines:
         for row in csv.DictReader(lines):
-            arm = arms.setdefault((row["measure"], row["store"], row["version"]), {})
+            name = tuple(row[c] for c in ("measure", "store", "version", "memories"))
+            arm = arms.setdefault(name, {})
             arm[row["question_id"]] = row
     for name, rows in arms.items():
         for label, value in MEASURES.items():
