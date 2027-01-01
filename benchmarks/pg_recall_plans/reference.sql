@@ -85,15 +85,6 @@ BEGIN
         ORDER BY ts_rank_cd(c.content_tsv, v_tsq) DESC
         LIMIT v_pool
     ),
-    ngram AS (
-        SELECT c.id,
-               similarity(c.content, p_query_text)::REAL AS raw_score
-        FROM candidates c
-        WHERE effective_heat(c, NOW(), v_factor) >= p_min_heat
-          AND similarity(c.content, p_query_text) > 0.1
-        ORDER BY similarity(c.content, p_query_text) DESC
-        LIMIT v_pool
-    ),
     hot AS (
         SELECT c.id,
                effective_heat(c, NOW(), v_factor) AS raw_score
@@ -112,6 +103,15 @@ BEGIN
           AND c.source <> 'post_tool_capture'
         ORDER BY c.created_at DESC
         LIMIT v_pool
+    ),
+    -- source: ADR-1152 -- scores the rows of the other pools, adds none
+    ngram AS (
+        SELECT c.id,
+               similarity(c.content, p_query_text)::REAL AS raw_score
+        FROM candidates c
+        WHERE c.id IN (SELECT id FROM vec UNION SELECT id FROM fts
+                       UNION SELECT id FROM hot UNION SELECT id FROM recency)
+          AND similarity(c.content, p_query_text) > 0.1
     ),
     vec_max  AS (SELECT COALESCE(MAX(raw_score), 0.001) AS hi FROM vec),
     fts_max  AS (SELECT COALESCE(MAX(raw_score), 0.001) AS hi FROM fts),

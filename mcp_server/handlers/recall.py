@@ -29,6 +29,7 @@ from mcp_server.core.tabular_encoding import (
     reserved_budget,
 )
 from mcp_server.handlers._tool_meta import NON_IDEMPOTENT_WRITE
+from mcp_server.handlers.cited_files_check import tell_changed_files
 from mcp_server.handlers.injection_receipts import emit_injection_receipt
 from mcp_server.handlers.recall_helpers import (
     annotate_source_attribution,
@@ -119,6 +120,26 @@ schema = {
                                             "source": {"type": "string"},
                                             "version": {"type": "string"},
                                             "source_kind": {"type": "string"},
+                                        },
+                                    },
+                                },
+                                "cited_files": {
+                                    "type": "object",
+                                    "description": (
+                                        # source: ADR-1153 -- checked at each recall
+                                        "Present only when a file this memory "
+                                        "cites is no longer what it was when "
+                                        "the memory was written: check it "
+                                        "before relying on the memory."
+                                    ),
+                                    "properties": {
+                                        "changed": {
+                                            "type": "array",
+                                            "items": {"type": "string"},
+                                        },
+                                        "gone": {
+                                            "type": "array",
+                                            "items": {"type": "string"},
                                         },
                                     },
                                 },
@@ -552,6 +573,7 @@ def _fetch_by_id(
         memory["content"] = content[content_offset:]
     memory["content_length"] = len(content)
     memory["content_offset"] = content_offset
+    tell_changed_files([memory], _get_store())
     resp = {"memories": [memory], "count": 1, "intent": "general"}
     settings = get_memory_settings()
     # Bound against the RESERVED budget so appending the self-describing
@@ -661,6 +683,7 @@ async def _handler_impl(args: dict[str, Any] | None = None) -> dict[str, Any]:
     # writes two keys per result, never reorders/drops/injects. Ablation-guarded
     # (CORTEX_ABLATE_CONFABULATION_GATE=1 leaves confabulation_risk False).
     annotate_source_attribution(results)
+    tell_changed_files(results, store)
 
     intent_info = classify_query_intent(query)
     intent = intent_info.get("intent", QueryIntent.GENERAL)

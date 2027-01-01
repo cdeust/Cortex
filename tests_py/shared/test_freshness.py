@@ -63,3 +63,11 @@ def test_provenance_suffix_partial() -> None:
     # Only a grade present: no age, no stale marker.
     mem = {"source_attribution": "verifiable"}
     assert provenance_suffix(mem, _NOW) == "src=verifiable"
+
+
+def test_provenance_suffix_names_the_first_file_that_changed_or_went() -> None:
+    cited = {"changed": ["a.py", "b.py", "c.py"], "gone": ["d.py"]}
+    suffix = provenance_suffix({"cited_files": cited}, _NOW)
+    assert suffix == "⚠changed since: a.py (+2)  ·  ⚠gone since: d.py"
+    two = provenance_suffix({"cited_files": {"gone": ["a.py", "b.py"]}}, _NOW)
+    assert two == "⚠gone since: a.py (+1)"

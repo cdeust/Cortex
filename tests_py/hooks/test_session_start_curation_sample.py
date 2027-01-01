@@ -13,6 +13,8 @@ source: ADR-1107
 
 from __future__ import annotations
 
+import re
+
 import pytest
 
 from mcp_server.hooks.session_start_curation import _CURATION_SAMPLE_SQL
@@ -27,9 +29,15 @@ _BEFORE = (
     "ORDER BY m.last_accessed DESC NULLS LAST, m.created_at DESC, m.id DESC "
     "LIMIT {limit}"
 )
+# effective_heat() as it was until ADR-1152: it received the whole row, so the sort
+# carried every column of it.
+_HEAT_OF_THE_ROW = (
+    "CREATE FUNCTION pg_temp.heat_of_the_row(m memories) RETURNS REAL "
+    "LANGUAGE plpgsql STABLE AS 'BEGIN RETURN m.heat_base; END'"
+)
 # The old statement in full: wide payload, the production cut, no tie-break.
 _BEFORE_WIDE = (
-    "SELECT m.id, m.content, m.tags, effective_heat(m, NOW()) AS effective_heat, "
+    "SELECT m.id, m.content, m.tags, pg_temp.heat_of_the_row(m) AS effective_heat, "
     "m.created_at, m.domain FROM memories m "
     "JOIN current_memories cm ON cm.id = m.id WHERE NOT m.is_stale "
     "ORDER BY m.last_accessed DESC NULLS LAST, m.created_at DESC LIMIT 500"
@@ -46,6 +54,7 @@ _FORCE_PARALLEL_SORT = (
     "min_parallel_table_scan_size = 0",
     "max_parallel_workers_per_gather = 2",
 )
+_NARROW = 4 + 8 + 8  # source: id, last_accessed and created_at, in bytes
 _ROWS = 40  # source: any count above the shrunken cut below
 _CUT = 7  # source: the production cut (500) shrunk so the test needs 40 rows
 
@@ -110,6 +119,7 @@ def test_no_wide_row_is_sorted_so_nothing_spills_to_disk(store):
     new = _CURATION_SAMPLE_SQL
     pg._conn.execute("BEGIN")
     try:
+        pg._conn.execute(_HEAT_OF_THE_ROW)
         for setting in _FORCE_PARALLEL_SORT:
             pg._conn.execute(f"SET LOCAL {setting}")
         spilled_before = _plan(pg, before)
@@ -118,6 +128,9 @@ def test_no_wide_row_is_sorted_so_nothing_spills_to_disk(store):
         pg._conn.execute("ROLLBACK")
     assert "external merge" in spilled_before, spilled_before  # the premise
     assert "external merge" not in spilled_after, spilled_after
+    # The inner sort sees every live row: only the three columns may come along.
+    inner_sorts = re.findall(r"->  Sort  \(.*?width=(\d+)\)", spilled_after)
+    assert inner_sorts == [str(_NARROW)], spilled_after
 
 
 def _plan(pg, sql: str) -> str:

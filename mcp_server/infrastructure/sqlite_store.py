@@ -867,12 +867,16 @@ class SqliteMemoryStore(
         self._conn.commit()
 
     def set_source_attribution(self, memory_id: int, attribution: str) -> None:
-        """Persist a provenance grade (I6-D6). Sole intended writer:
+        """Persist a provenance grade (I6-D6), in the column and in the
+        ``prov:`` tag the write put on the memory. Sole intended writer:
         handlers/validate_memory.py — see core/provenance.py for the
-        verified/verifiable/unverifiable vocabulary this column now holds."""
+        verified/verifiable/unverifiable vocabulary."""
         self._conn.execute(
-            "UPDATE memories SET source_attribution = ? WHERE id = ?",
-            (attribution, memory_id),
+            "UPDATE memories SET source_attribution = ?, tags = ("
+            "SELECT json_group_array("
+            "CASE WHEN value LIKE 'prov:%' THEN ? ELSE value END) "
+            "FROM json_each(memories.tags)) WHERE id = ?",
+            (attribution, f"prov:{attribution}", memory_id),
         )
         self._conn.commit()
 

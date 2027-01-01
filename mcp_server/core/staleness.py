@@ -5,9 +5,25 @@ source: ADR-0265"""
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass
 
+from mcp_server.core.cited_files import (
+    ABSENT,
+    CHANGED,
+    GONE,
+    REMOVAL_TOLD,
+    UNCOMPARED,
+    UNREACHABLE,
+    with_status,
+)
+
 # ── File reference extraction ─────────────────────────────────────────────
+
+# What may follow a path: a separator, or the punctuation that ends a clause or a
+# sentence. Looked at, not consumed, so the next path still finds its own start.
+# source: ADR-1153 -- the seven defects seen on the installed plugin, point 6
+_REF_END = r"(?=[.;!?\]}>]*(?:[\s\"'`:),]|$))"
 
 # Matches Unix-style relative and absolute paths with a file extension
 _PATH_RE = re.compile(
@@ -15,7 +31,7 @@ _PATH_RE = re.compile(
     r"(?:\.{0,2}/)?"  # optional leading ./ or ../
     r"(?:[\w@.-]+/)+"  # one or more path segments
     r"[\w@.-]+\.\w{1,10}"  # filename.ext
-    r")(?:[\s\"'`:),]|$)",
+    r")" + _REF_END,
     re.MULTILINE,
 )
 
@@ -27,7 +43,7 @@ _WIN_PATH_RE = re.compile(
     r"(?:[A-Za-z]:\\?)?"  # optional drive letter, consuming its backslash
     r"(?:[\w@.-]+\\)+"  # one or more backslash-separated segments
     r"[\w@.-]+\.\w{1,10}"  # filename.ext
-    r")(?:[\s\"'`:),]|$)",
+    r")" + _REF_END,
     re.MULTILINE,
 )
 
@@ -92,49 +108,41 @@ class StalenessReport:
     total_refs: int
     missing_refs: list[str]
     changed_refs: list[str]
-    staleness_score: float  # 0.0 = fresh, 1.0 = fully stale
+    staleness_score: float  # 0.0 = fresh, 1.0 = every cited file has gone
     is_stale: bool  # True if score >= threshold
     reason: str
 
 
-def compute_staleness_score(
-    total_refs: int,
-    missing_count: int,
-    changed_count: int,
-    *,
-    missing_weight: float = 1.0,
-    changed_weight: float = 0.5,
-) -> float:
-    """Compute a 0–1 staleness score from reference outcomes.
+def compute_staleness_score(total_refs: int, gone_count: int) -> float:
+    """Share of the cited files that were there at write time and have gone.
 
-    Missing files weight more than changed ones (a missing file is
-    definitive evidence of staleness; a changed file is softer).
-
-    Args:
-        total_refs: Total file references found in the memory.
-        missing_count: How many referenced files no longer exist.
-        changed_count: How many referenced files exist but have changed.
-        missing_weight: Score contribution per missing file (default 1.0 per ref).
-        changed_weight: Score contribution per changed file (default 0.5 per ref).
+    A changed file does not count: 60 % of the memories of a real history cite
+    one (ADR-1153), so counting it would hide most of them. It is reported,
+    and lowers the provenance grade.
     """
-    if total_refs == 0:
-        return 0.0
-    raw = (missing_count * missing_weight + changed_count * changed_weight) / total_refs
-    return min(1.0, raw)
+    return gone_count / total_refs if total_refs else 0.0
 
 
-def _build_staleness_reason(
-    missing: list[str],
-    changed: list[str],
-) -> str:
+# The first status found gives the reason, in this order.
+_REASONS = (
+    (GONE, "missing_files"),
+    (CHANGED, "changed_files"),
+    (ABSENT, "missing_not_known_to_have_existed"),
+    (REMOVAL_TOLD, "missing_as_told"),
+    (UNREACHABLE, "project_not_on_this_machine"),
+    (UNCOMPARED, "not_compared"),
+)
+
+
+def _build_staleness_reason(statuses: Mapping[str, str]) -> str:
     """Build a human-readable staleness reason string.
 
     source: ADR-0265
     """
-    if missing:
-        return f"missing_files: {', '.join(missing[:3])}"
-    if changed:
-        return f"changed_files: {', '.join(changed[:3])}"
+    for status, label in _REASONS:
+        paths = with_status(statuses, status)
+        if paths:
+            return f"{label}: {', '.join(paths[:3])}"
     return "all_refs_valid"
 
 
@@ -142,59 +150,32 @@ def assess_staleness(
     memory_id: int,
     content: str,
     *,
-    existing_paths: set[str] | None = None,
-    changed_paths: set[str] | None = None,
+    statuses: Mapping[str, str] | None = None,
     threshold: float = 0.5,
 ) -> StalenessReport:
-    """Assess staleness of a memory given pre-resolved path existence data."""
+    """Assess a memory from the status of each file it cites.
+
+    precondition: ``statuses`` comes from ``core.cited_files.file_statuses``
+        over the same references; None when the files were not looked at.
+    postcondition: ``is_stale`` only on files recorded as present when the
+        memory was written and gone since (ADR-1153).
+    """
     refs = extract_file_references(content)
-
-    if not refs or existing_paths is None:
-        return StalenessReport(
-            memory_id=memory_id,
-            total_refs=len(refs),
-            missing_refs=[],
-            changed_refs=[],
-            staleness_score=0.0,
-            is_stale=False,
-            reason="no_refs" if not refs else "no_existence_data",
-        )
-
-    missing = [r for r in refs if r not in existing_paths]
-    changed = [
-        r for r in refs if r in existing_paths and changed_paths and r in changed_paths
-    ]
-    score = compute_staleness_score(len(refs), len(missing), len(changed))
-
-    # source: ADR-0265
-
-    is_stale = score > 0 and score >= threshold
-
+    seen = statuses or {}
+    score = compute_staleness_score(len(refs), len(with_status(seen, GONE)))
+    if not refs:
+        reason = "no_refs"
+    elif statuses is None:
+        reason = "no_existence_data"
+    else:
+        reason = _build_staleness_reason(seen)
     return StalenessReport(
         memory_id=memory_id,
         total_refs=len(refs),
-        missing_refs=missing,
-        changed_refs=changed,
+        missing_refs=with_status(seen, GONE, ABSENT, REMOVAL_TOLD),
+        changed_refs=with_status(seen, CHANGED),
         staleness_score=round(score, 4),
-        is_stale=is_stale,
-        reason=_build_staleness_reason(missing, changed),
+        # source: ADR-0265
+        is_stale=score > 0 and score >= threshold,
+        reason=reason,
     )
-
-
-# ── Batch helpers ─────────────────────────────────────────────────────────
-
-
-def collect_all_refs(memories: list[dict]) -> list[str]:
-    """Collect all unique file paths referenced across a list of memories.
-
-    Used by the validate_memory handler to batch-resolve paths in one pass
-    before calling assess_staleness per memory.
-
-    Args:
-        memories: List of memory dicts with at least a 'content' key.
-    """
-    all_refs: set[str] = set()
-    for mem in memories:
-        for ref in extract_file_references(mem.get("content", "")):
-            all_refs.add(ref)
-    return sorted(all_refs)

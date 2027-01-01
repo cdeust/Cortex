@@ -11,9 +11,12 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
+from mcp_server.core.cited_files import GONE, SAME
+from mcp_server.core.staleness import extract_file_references
 from mcp_server.handlers.consolidation.memory_staleness_pass import (
     revalidate_staleness,
 )
@@ -34,8 +37,14 @@ def _load_script() -> ModuleType:
     return module
 
 
-def _resolve(refs: list[str], _base: str) -> set[str]:
-    return {r for r in refs if "gone" not in r}
+def _statuses(page: list[dict[str, Any]]) -> dict[int, dict[str, str]]:
+    return {
+        m["id"]: {
+            ref: GONE if "gone" in ref else SAME
+            for ref in extract_file_references(m["content"])
+        }
+        for m in page
+    }
 
 
 @pytest.fixture
@@ -53,7 +62,7 @@ def test_dry_run_sweeps_the_physical_chain_and_writes_nothing(
     store, old_id, new_id = store_with_a_retracted_row
     dry_run = _load_script()._DryRunStore(store)
 
-    counts = revalidate_staleness(dry_run, _resolve)
+    counts = revalidate_staleness(dry_run, _statuses)
 
     # both rows are graded (the retracted one too) and nothing is written
     assert counts == {"scanned": 2, "marked_stale": 1}

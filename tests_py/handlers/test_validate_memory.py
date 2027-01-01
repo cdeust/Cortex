@@ -1,7 +1,7 @@
 """Tests for mcp_server.handlers.validate_memory — contract tests.
 
 Contract (from handler docstring and schema):
-  - Scans memories for file references that no longer exist on disk.
+  - Scans memories for cited files that have gone since they were written.
   - Updates is_stale flag in-place. Does NOT delete.
   - Accepts scope: memory_id | domain | directory | (all).
   - dry_run=True assesses without writing is_stale.
@@ -12,12 +12,14 @@ Contract (from handler docstring and schema):
   - Empty scope → validated=0, stale_found=0, stale_updated=0, reports=[].
 """
 
+from pathlib import Path
+
 import pytest
 
+from mcp_server.core.cited_files import GONE, SAME
+from mcp_server.core.staleness import extract_file_references
 from mcp_server.handlers.validate_memory import (
     _assess_memories,
-    _path_exists,
-    _resolve_existing_paths,
     grade_from_content,
     handler,
 )
@@ -25,58 +27,6 @@ from mcp_server.handlers.remember import handler as remember_handler
 
 
 # ── Pure-function unit tests (no store, no I/O constraints) ──────────────────
-
-
-class TestPathExistsResolution:
-    """_path_exists: postcondition — returns True iff at least one resolution
-    strategy locates the file on the filesystem."""
-
-    def test_absolute_existing_path_returns_true(self, tmp_path):
-        f = tmp_path / "real.py"
-        f.write_text("x")
-        from pathlib import Path
-
-        assert _path_exists(str(f), Path(tmp_path)) is True
-
-    def test_absolute_missing_path_returns_false(self, tmp_path):
-        from pathlib import Path
-
-        assert _path_exists(str(tmp_path / "ghost.py"), Path(tmp_path)) is False
-
-    def test_relative_path_resolved_against_base(self, tmp_path):
-        sub = tmp_path / "src"
-        sub.mkdir()
-        (sub / "module.py").write_text("x")
-        from pathlib import Path
-
-        assert _path_exists("src/module.py", Path(tmp_path)) is True
-
-    def test_relative_path_missing_returns_false(self, tmp_path):
-        from pathlib import Path
-
-        assert _path_exists("src/missing.py", Path(tmp_path)) is False
-
-
-class TestResolveExistingPaths:
-    """_resolve_existing_paths: postcondition — returns only refs that exist."""
-
-    def test_returns_only_existing_refs(self, tmp_path):
-        f = tmp_path / "found.py"
-        f.write_text("x")
-        refs = [str(f), str(tmp_path / "missing.py")]
-        result = _resolve_existing_paths(refs, str(tmp_path))
-        assert str(f) in result
-        assert str(tmp_path / "missing.py") not in result
-
-    def test_empty_refs_returns_empty_set(self, tmp_path):
-        result = _resolve_existing_paths([], str(tmp_path))
-        assert result == set()
-
-    def test_all_missing_returns_empty_set(self, tmp_path):
-        result = _resolve_existing_paths(
-            [str(tmp_path / "a.py"), str(tmp_path / "b.py")], str(tmp_path)
-        )
-        assert result == set()
 
 
 class TestAssessMemories:
@@ -88,7 +38,9 @@ class TestAssessMemories:
 
     def test_no_refs_in_content_not_stale(self):
         mems = [self._make_mem(1, "No file references here, just text.")]
-        reports, stale_ids = _assess_memories(mems, existing_paths=set(), threshold=0.5)
+        reports, stale_ids = _assess_memories(
+            mems, statuses={mems[0]["id"]: {}}, threshold=0.5
+        )
         assert len(reports) == 1
         assert reports[0]["is_stale"] is False
         assert reports[0]["total_refs"] == 0
@@ -99,8 +51,8 @@ class TestAssessMemories:
         # extractor reads no reference from a mixed-separator path (#692).
         content = f"See {tmp_path / 'missing_a.py'} and {tmp_path / 'missing_b.py'}"
         mems = [self._make_mem(42, content)]
-        # existing_paths is empty — all refs are missing
-        reports, stale_ids = _assess_memories(mems, existing_paths=set(), threshold=0.5)
+        gone = dict.fromkeys(extract_file_references(content), GONE)
+        reports, stale_ids = _assess_memories(mems, statuses={42: gone}, threshold=0.5)
         assert reports[0]["is_stale"] is True
         assert 42 in stale_ids
         assert reports[0]["staleness_score"] > 0.0
@@ -110,10 +62,10 @@ class TestAssessMemories:
         f.write_text("x")
         content = f"Using {f}"
         mems = [self._make_mem(7, content)]
-        # existing_paths holds extracted refs, which use "/" on every platform
-        # (_resolve_existing_paths returns refs, not native paths) (#692).
+        # statuses are keyed by extracted refs, which use "/" on every platform
+        # (#692).
         reports, stale_ids = _assess_memories(
-            mems, existing_paths={f.as_posix()}, threshold=0.5
+            mems, statuses={7: {f.as_posix(): SAME}}, threshold=0.5
         )
         assert reports[0]["is_stale"] is False
         assert 7 not in stale_ids
@@ -127,7 +79,9 @@ class TestAssessMemories:
         mems = [self._make_mem(3, content)]
         # threshold=1.0 means only mark stale if ALL refs are missing
         reports, stale_ids = _assess_memories(
-            mems, existing_paths={f.as_posix()}, threshold=1.0
+            mems,
+            statuses={3: {f.as_posix(): SAME, Path(missing).as_posix(): GONE}},
+            threshold=1.0,
         )
         assert reports[0]["is_stale"] is False, (
             "threshold=1.0 should not flag memory when only 50% of refs are missing"
@@ -135,7 +89,7 @@ class TestAssessMemories:
 
     def test_report_keys_present(self, tmp_path):
         mems = [self._make_mem(99, "No refs here")]
-        reports, _ = _assess_memories(mems, existing_paths=set(), threshold=0.5)
+        reports, _ = _assess_memories(mems, {mems[0]["id"]: {}}, 0.5)
         expected_keys = {
             "memory_id",
             "total_refs",
@@ -245,10 +199,11 @@ class TestValidateMemoryStaleDetection:
         subdir = tmp_path / "proj" / "src"
         subdir.mkdir(parents=True)
         missing = subdir / "deleted_module.py"
-        # Do NOT create missing — it must not exist.
-        content = f"This memory references {missing} which no longer exists"
+        missing.write_text("x")
+        content = f"The export starts in {missing} after the nightly backup"
         store_result = await remember_handler({"content": content, "force": True})
         assert store_result["stored"] is True
+        missing.unlink()
 
         result = await handler(
             {
@@ -289,10 +244,11 @@ class TestValidateMemoryStaleDetection:
         subdir = tmp_path / "proj" / "src"
         subdir.mkdir(parents=True)
         missing = subdir / "ghost_file.py"
-        # Do NOT create missing — it must not exist.
-        content = f"References missing file {missing} (deleted)"
+        missing.write_text("x")
+        content = f"The export starts in {missing} after the nightly backup"
         store_result = await remember_handler({"content": content, "force": True})
         assert store_result["stored"] is True
+        missing.unlink()
 
         result = await handler(
             {
@@ -338,10 +294,11 @@ class TestValidateMemoryDoesNotDelete:
         subdir = tmp_path / "proj" / "src"
         subdir.mkdir(parents=True)
         missing = subdir / "vanished.py"
-        # Do NOT create missing — it must not exist.
-        content = f"Ref to {missing} which is gone"
+        missing.write_text("x")
+        content = f"The export starts in {missing} after the nightly backup"
         store_result = await remember_handler({"content": content, "force": True})
         assert store_result["stored"] is True
+        missing.unlink()
         memory_id = store_result["memory_id"]
 
         # Validate with dry_run=False — marks the memory as stale
@@ -352,7 +309,7 @@ class TestValidateMemoryDoesNotDelete:
                 "dry_run": False,
             }
         )
-        assert result["stale_updated"] >= 0
+        assert result["stale_updated"] == 1
 
         # The memory row must still exist in the store (not deleted).
         # get_memory fetches by PK regardless of is_stale flag.
@@ -430,7 +387,9 @@ class TestProvenanceGradeWiring:
         real_file = subdir / "real_module.py"
         real_file.write_text("# exists")
         content = f"Grounded in {real_file}"
-        store_result = await remember_handler({"content": content, "force": True})
+        store_result = await remember_handler(
+            {"content": content, "force": True, "directory": str(tmp_path)}
+        )
         mid = store_result["memory_id"]
 
         result = await handler(
@@ -497,10 +456,12 @@ class TestProvenanceDeStale:
         subdir = tmp_path / "proj" / "src"
         subdir.mkdir(parents=True)
         target = subdir / "module.py"
-        # First pass: file does NOT exist -> memory goes stale.
+        target.write_text("# as written")
         content = f"References {target} for the implementation"
         store_result = await remember_handler({"content": content, "force": True})
         mid = store_result["memory_id"]
+        # First pass: the file has gone -> the memory goes stale.
+        target.unlink()
 
         first = await handler(
             {
@@ -517,8 +478,8 @@ class TestProvenanceDeStale:
         store = _get_store()
         assert store.get_memory(mid)["is_stale"] in (True, 1)
 
-        # File now created -> re-verification must rehabilitate.
-        target.write_text("# now exists")
+        # File back -> re-verification must rehabilitate.
+        target.write_text("# as written")
         second = await handler(
             {
                 "memory_id": mid,
@@ -535,11 +496,13 @@ class TestProvenanceDeStale:
         subdir = tmp_path / "proj" / "src"
         subdir.mkdir(parents=True)
         target = subdir / "gone_forever.py"
+        target.write_text("x")
         content = f"References {target}"
         store_result = await remember_handler({"content": content, "force": True})
         mid = store_result["memory_id"]
+        target.unlink()
 
-        await handler(
+        first = await handler(
             {
                 "memory_id": mid,
                 "base_dir": str(tmp_path),
@@ -547,6 +510,7 @@ class TestProvenanceDeStale:
                 "dry_run": False,
             }
         )
+        assert first["stale_updated"] == 1
         second = await handler(
             {
                 "memory_id": mid,
@@ -570,7 +534,9 @@ class TestProvenanceIdempotence:
         real_file = subdir / "stable.py"
         real_file.write_text("# stable")
         content = f"Grounded reference to {real_file}"
-        store_result = await remember_handler({"content": content, "force": True})
+        store_result = await remember_handler(
+            {"content": content, "force": True, "directory": str(tmp_path)}
+        )
         mid = store_result["memory_id"]
 
         first = await handler({"memory_id": mid, "base_dir": str(tmp_path)})

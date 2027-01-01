@@ -34,7 +34,10 @@ CONFIG_FILES = [
 ]
 
 DOC_GLOBS = ["README*", "CLAUDE*", "CONTRIBUTING*", "CHANGELOG*", "ARCHITECTURE*"]
-DOC_DIRS = ["docs", "doc", "documentation", "adr", "docs/adr"]
+DOC_DIRS = ["docs", "doc", "documentation", "adr"]
+DOC_SUFFIXES = {".md", ".rst", ".txt", ".adoc"}
+# source: ADR-1153 -- 0.1 to 0.25 s a document, within the minute the tool announces
+DEFAULT_MAX_DOCS = 200
 
 ENTRY_POINT_NAMES = {
     "__main__.py",

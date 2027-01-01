@@ -16,7 +16,13 @@ from pathlib import Path
 from typing import Any
 
 from mcp_server.core import provenance
-from mcp_server.core.staleness import assess_staleness, collect_all_refs
+from mcp_server.core.cited_files import SAME, UNCONFIRMED, UNREACHABLE, with_status
+from mcp_server.core.staleness import assess_staleness, extract_file_references
+from mcp_server.handlers.cited_files_check import (
+    all_statuses_today,
+    observe_cited_files,
+    statuses_today,
+)
 from mcp_server.infrastructure.memory_config import get_memory_settings
 from mcp_server.infrastructure.memory_store import MemoryStore, get_shared_store
 from mcp_server.handlers._tool_meta import IDEMPOTENT_WRITE
@@ -44,14 +50,16 @@ schema = {
         "sample), content-addressed artifact digests (sha256[:16] "
         "recomputation) — and citations (DOI/arXiv, recognized but never "
         "auto-verified). Writes two things: (1) is_stale, from FILE PATHS "
-        "ONLY (URLs/commits/digests never feed the staleness score — a "
-        "dead URL does not invalidate a historical fact); bidirectional "
-        "since I6-D6, a stale memory whose file refs all resolve again is "
-        "rehabilitated back to is_stale=false. (2) source_attribution, a "
-        "provenance grade in {verified, verifiable, unverifiable} — the "
-        "worst outcome among the memory's checkable references. This "
-        "handler is the sole writer of that grade; it overwrites any "
-        "prior value on each verification pass. All-memories scope is "
+        "ONLY (never URLs/commits/digests), and only for a file that existed "
+        "when the memory was written and has gone since; a file never seen, "
+        "or whose removal the memory tells, does not count. Bidirectional: "
+        "a stale memory whose files are back returns to is_stale=false. (2) "
+        "source_attribution and the prov: tag, a provenance grade in "
+        "{verified, verifiable, unverifiable} — the worst outcome among the "
+        "memory's checkable references; a cited file is verified only when "
+        "its content is the one of the write, and changed_refs names those "
+        "that differ. This handler is the sole writer of that grade; it "
+        "overwrites any prior value on each pass. All-memories scope is "
         "cursor-paginated via after_id, 1000 per call (below the full "
         "active-store size on large corpora — page with the returned "
         "next_after_id). Use this after large refactors, file moves, or "
@@ -94,17 +102,17 @@ schema = {
                 "type": "string",
                 "description": (
                     "Base directory used to resolve relative paths inside "
-                    "memory content. Defaults to the current working directory."
+                    "memory content, for every memory of the call. Defaults to "
+                    "the directory each memory was written in."
                 ),
                 "examples": ["/Users/alice/code/cortex"],
             },
             "staleness_threshold": {
                 "type": "number",
                 "description": (
-                    "Score in [0,1] above which a memory is marked is_stale. "
-                    "0 = mark anything with one missing reference; 1 = mark "
-                    "only memories with all references missing. Computed "
-                    "from file-path references only."
+                    "Score in [0,1] above which a memory is marked is_stale: "
+                    "the share of its cited files that have gone since it was "
+                    "written. 0 = one is enough; 1 = all of them."
                 ),
                 "default": 0.5,
                 "minimum": 0.0,
@@ -155,42 +163,6 @@ def _get_store() -> MemoryStore:
         settings = get_memory_settings()
         _store = get_shared_store(settings.DB_PATH, settings.EMBEDDING_DIM)
     return _store
-
-
-# ── Path resolution ───────────────────────────────────────────────────────
-
-
-def _resolve_existing_paths(refs: list[str], base_dir: str) -> set[str]:
-    """Return the subset of refs that exist on the filesystem.
-
-    Tries each ref as-is, relative to base_dir, and with progressive
-    path stripping to handle sandbox/host path mismatches.
-    """
-    existing: set[str] = set()
-    base = Path(base_dir).expanduser() if base_dir else Path.cwd()
-
-    for ref in refs:
-        if _path_exists(ref, base):
-            existing.add(ref)
-
-    return existing
-
-
-def _path_exists(ref: str, base: Path) -> bool:
-    """Check if a path ref exists via multiple resolution strategies."""
-    p = Path(ref)
-    # Exact absolute match
-    if p.is_absolute() and p.exists():
-        return True
-    # Relative to base_dir
-    if (base / p).exists():
-        return True
-    # Progressive stripping (e.g. /sandbox/project/src/a.py -> src/a.py)
-    parts = p.parts
-    for i in range(1, len(parts)):
-        if (base / Path(*parts[i:])).exists():
-            return True
-    return False
 
 
 # source: ADR-0451
@@ -326,8 +298,9 @@ def grade_from_content(
 
     source: ADR-0451"""
     base = base_dir or os.getcwd()
-    file_refs = collect_all_refs([{"content": content}])
-    existing_paths = _resolve_existing_paths(file_refs, base)
+    file_refs = extract_file_references(content)
+    seen = observe_cited_files(content, base)
+    statuses = statuses_today({"content": content}, seen, base_dir=base)
     commit_refs = provenance.extract_commit_refs(content)
     commit_verdicts = {
         sha: _git_commit_exists(directory_context, sha, timeout=_GIT_CHECK_TIMEOUT_S)
@@ -341,7 +314,11 @@ def grade_from_content(
     return provenance.grade_provenance(
         0,
         file_refs=file_refs,
-        existing_paths=existing_paths,
+        existing_paths=set(with_status(statuses, SAME)),
+        # a root that is not on this machine leaves its references dead here:
+        # the hint tells the writer to pass a valid directory (ADR-0231)
+        unconfirmed_paths=frozenset(with_status(statuses, *UNCONFIRMED))
+        - frozenset(with_status(statuses, UNREACHABLE)),
         commit_refs=commit_refs,
         commit_verdicts=commit_verdicts,
         url_refs=url_refs,
@@ -384,7 +361,7 @@ def _select_memories(args: dict, store: MemoryStore) -> list[dict]:
 
 def _assess_memories(
     memories: list[dict],
-    existing_paths: set[str],
+    statuses: dict[int, dict[str, str]],
     threshold: float,
 ) -> tuple[list[dict], list[int]]:
     """Assess each memory for staleness. Returns reports and stale IDs.
@@ -400,7 +377,7 @@ def _assess_memories(
         report = assess_staleness(
             memory_id=mem["id"],
             content=mem.get("content", ""),
-            existing_paths=existing_paths,
+            statuses=statuses[mem["id"]],
             threshold=threshold,
         )
         reports.append(
@@ -423,7 +400,7 @@ def _assess_memories(
 def _grade_memories(
     memories: list[dict],
     *,
-    existing_paths: set[str],
+    statuses: dict[int, dict[str, str]],
     commit_cache: dict[tuple[str, str], bool],
     url_verdicts: dict[str, bool | None],
     artifact_verdicts: dict[str, bool],
@@ -433,7 +410,7 @@ def _grade_memories(
     for mem in memories:
         content = mem.get("content", "")
         repo_dir = mem.get("directory_context") or ""
-        file_refs = collect_all_refs([mem])
+        files = statuses[mem["id"]]
         commit_refs = provenance.extract_commit_refs(content)
         url_refs = provenance.extract_url_refs(content)
         artifact_refs = provenance.extract_artifact_refs(content)
@@ -450,8 +427,9 @@ def _grade_memories(
         reports.append(
             provenance.grade_provenance(
                 mem["id"],
-                file_refs=file_refs,
-                existing_paths=existing_paths,
+                file_refs=sorted(files),
+                existing_paths=set(with_status(files, SAME)),
+                unconfirmed_paths=frozenset(with_status(files, *UNCONFIRMED)),
                 commit_refs=commit_refs,
                 commit_verdicts=commit_verdicts,
                 url_refs=url_refs,
@@ -475,7 +453,7 @@ async def _handler_impl(args: dict[str, Any] | None = None) -> dict[str, Any]:
     # lowercased); a blank domain counts as no domain.
     args = args or {}
     args = {**args, "domain": resolve_explicit_domain(args.get("domain") or "")}
-    base_dir = args.get("base_dir", "") or os.getcwd()
+    base_dir = args.get("base_dir") or ""
     threshold = float(args.get("staleness_threshold", 0.5))
     url_check_limit = int(args.get("url_check_limit", _DEFAULT_URL_CHECK_LIMIT))
     dry_run = args.get("dry_run", False)
@@ -496,11 +474,8 @@ async def _handler_impl(args: dict[str, Any] | None = None) -> dict[str, Any]:
         }
 
     # ── Staleness (file paths only, unchanged score semantics) ──────────
-    all_file_refs = collect_all_refs(memories)
-    existing_paths = _resolve_existing_paths(all_file_refs, base_dir)
-    staleness_reports, fresh_stale_ids = _assess_memories(
-        memories, existing_paths, threshold
-    )
+    statuses = all_statuses_today(memories, store, base_dir=base_dir)
+    staleness_reports, fresh_stale_ids = _assess_memories(memories, statuses, threshold)
     fresh_stale_set = set(fresh_stale_ids)
 
     # source: ADR-0451
@@ -518,7 +493,7 @@ async def _handler_impl(args: dict[str, Any] | None = None) -> dict[str, Any]:
 
     grade_reports = _grade_memories(
         memories,
-        existing_paths=existing_paths,
+        statuses=statuses,
         commit_cache=commit_cache,
         url_verdicts=url_verdicts,
         artifact_verdicts=artifact_verdicts,

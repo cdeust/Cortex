@@ -51,8 +51,19 @@ def humanize_age(created: object, now: datetime) -> str:
     return f"{int(secs // _YEAR)}y ago"
 
 
+def _cited_files_notes(cited: dict[str, list[str]]) -> list[str]:
+    """One note per kind, naming the first file: the line stays short."""
+    notes = []
+    for kind, label in (("changed", "⚠changed since"), ("gone", "⚠gone since")):
+        paths = cited.get(kind) or []
+        if paths:
+            more = f" (+{len(paths) - 1})" if len(paths) > 1 else ""
+            notes.append(f"{label}: {paths[0]}{more}")
+    return notes
+
+
 def provenance_suffix(memory: dict, now: datetime) -> str:
-    """Age · provenance-grade · stale marker for one injected memory.
+    """Age · provenance-grade · stale marker · cited files that changed since.
 
     Empty parts are omitted. A memory with no ``created_at``, an "unknown"
     grade, and no stale flag yields "".
@@ -66,4 +77,5 @@ def provenance_suffix(memory: dict, now: datetime) -> str:
         parts.append(f"src={grade}")
     if memory.get("is_stale"):
         parts.append("⚠stale")
+    parts.extend(_cited_files_notes(memory.get("cited_files") or {}))
     return _SEP.join(parts)
