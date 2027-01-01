@@ -37,29 +37,29 @@ def store():
 def test_decay_releases_transaction_and_pool_before_yield(store):
     # Fill both pools before their first client. A client that finds a pool empty
     # makes it open one more connection: until that one is ready, pool_size counts
-    # it and pool_available does not, and register_vector leaves it idle in
-    # transaction between two catalogue reads. Neither is the generator's doing.
+    # it and pool_available does not, and it is idle in transaction inside each
+    # type lookup of register_vector. Neither is the generator's doing (ADR-1154).
     # source: psycopg_pool 3.3.4, ConnectionPool._maybe_grow_pool and wait;
     # psycopg 3.3.5, TypeInfo._fetch.
     store.interactive_pool.wait()
     store.batch_pool.wait()
     for index in range(3):
         store.insert_memory({"content": f"decay boundary {index}"})
-    # A request to a pool still opening its first connection makes it open a
-    # second one, which both checks below mistake for one the generator holds.
-    # Once the pool is ready, the generator's requests open none (ADR-1154).
-    store.batch_pool.wait()
     chunks = store.iter_memories_for_decay(chunk_size=1)
     try:
         assert len(next(chunks)) == 1
+        # The query below leaves out its own backend, which is store._conn's.
+        status = store._conn.info.transaction_status
+        assert status == psycopg.pq.TransactionStatus.IDLE
         held = store._conn.execute(
             "SELECT count(*) AS n FROM pg_stat_activity "
             "WHERE datname = current_database() AND pid <> pg_backend_pid() "
             "AND state = 'idle in transaction'"
         ).fetchone()
         assert held["n"] == 0
-        stats = store.batch_pool.get_stats()
-        assert stats["pool_available"] == stats["pool_size"]
+        for pool in (store.interactive_pool, store.batch_pool):
+            stats = pool.get_stats()
+            assert stats["pool_available"] == stats["pool_size"]
     finally:
         chunks.close()
 
