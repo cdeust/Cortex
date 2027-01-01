@@ -6,6 +6,7 @@ source: ADR-0602"""
 
 from __future__ import annotations
 
+from mcp_server.infrastructure.cited_files import CITED_FILES_DDL
 from mcp_server.infrastructure.sqlite_schema_predictions import (
     get_prediction_ddl,
 )
@@ -397,6 +398,7 @@ def get_all_ddl() -> list[str]:
         ENTITIES_DDL,
         RELATIONSHIPS_DDL,
         MEMORY_ENTITIES_DDL,
+        CITED_FILES_DDL,
         STAGE_TRANSITIONS_DDL,
         INJECTION_RECEIPTS_DDL,
         INJECTION_RECEIPT_ITEMS_DDL,

@@ -44,6 +44,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from mcp_server.hooks.output_streams import use_utf8_output
+from mcp_server.hooks.cited_files_notice import mark_changed_files
 from mcp_server.hooks.stdin_event import read_event_text
 from mcp_server.handlers.injection_receipts import (
     emit_hook_receipt,
@@ -194,6 +195,14 @@ def _closest_first(
     return shown[:_MAX_MEMORIES]
 
 
+def _mark_changed(conn, memories: list[dict]) -> None:
+    """Say which cited files changed since; the memories are shown either way."""
+    try:
+        mark_changed_files(conn, memories)
+    except Exception as exc:  # noqa: BLE001 — hook boundary — failure is logged to the hook log; the hook stays non-fatal
+        _log(f"cited files not compared (non-fatal): {exc}")
+
+
 # ── SQLite backend path (zero-config plugin default) ─────────────────────
 
 
@@ -271,6 +280,8 @@ def _process_event_sqlite(event: dict[str, Any], query: str) -> None:
 
         store = get_shared_store()
         memories = _recall_memories_sqlite(store, query, project_root)
+        with store.acquire_interactive() as conn:
+            _mark_changed(conn, memories)
     except Exception as exc:  # noqa: BLE001 — hook boundary — failure is logged to the hook log; the hook stays non-fatal
         _log(f"sqlite recall failed (non-fatal): {exc}")
         sys.exit(0)
@@ -396,6 +407,7 @@ def process_event(event: dict[str, Any]) -> None:
         if not memories:
             sys.exit(0)
 
+        _mark_changed(conn, memories)
         injection, included = _format_injection(memories)
         if not injection:
             sys.exit(0)

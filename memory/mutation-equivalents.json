@@ -728,6 +728,134 @@
       "kind": "equivalent-by-construction",
       "rationale": "The LIMIT only has to read one row past the pool. Everything after it uses rows[:pool], rows[pool - 1] and rows[pool], and the size of a tie group is counted by its own statement, so a second row past the pool is never looked at. The variant that reads too few (pool - 1) is killed by test_the_word_signal_cuts_at_the_pool_and_shares_the_credit_of_a_tie in tests_py/infrastructure/test_sqlite_recall_contributions.py.",
       "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_record_cited_files__mutmut_7",
+      "removed": "\"INSERT INTO memory_cited_files (memory_id, path, root, present, \"",
+      "added": "\"insert into memory_cited_files (memory_id, path, root, present, \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_record_cited_files__mutmut_8",
+      "removed": "\"INSERT INTO memory_cited_files (memory_id, path, root, present, \"",
+      "added": "\"INSERT INTO MEMORY_CITED_FILES (MEMORY_ID, PATH, ROOT, PRESENT, \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_record_cited_files__mutmut_10",
+      "removed": "\"digest) VALUES (%s, %s, %s, %s, %s)\",",
+      "added": "\"digest) values (%s, %s, %s, %s, %s)\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_cited_files_on__mutmut_10",
+      "removed": "\"SELECT memory_id, path, root, present, digest \"",
+      "added": "\"select memory_id, path, root, present, digest \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_cited_files_on__mutmut_11",
+      "removed": "\"SELECT memory_id, path, root, present, digest \"",
+      "added": "\"SELECT MEMORY_ID, PATH, ROOT, PRESENT, DIGEST \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.cited_files.x_cited_files_on__mutmut_13",
+      "removed": "\"FROM memory_cited_files WHERE memory_id = ANY(%s)\",",
+      "added": "\"from memory_cited_files where memory_id = any(%s)\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). This statement has no quoted name and no string literal, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_memory_meta.xǁPgMemoryMetaMixinǁset_source_attribution__mutmut_6",
+      "removed": "\"UPDATE memories SET source_attribution = %s, \"",
+      "added": "\"update memories set source_attribution = %s, \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_memory_meta.xǁPgMemoryMetaMixinǁset_source_attribution__mutmut_9",
+      "removed": "\"tags = regexp_replace(tags::text, %s, %s, 'g')::jsonb WHERE id = %s\",",
+      "added": "\"tags = regexp_replace(tags::text, %s, %s, 'g')::jsonb where id = %s\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store.xǁSqliteMemoryStoreǁset_source_attribution__mutmut_6",
+      "removed": "\"UPDATE memories SET source_attribution = ?, tags = (\"",
+      "added": "\"update memories set source_attribution = ?, tags = (\"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store.xǁSqliteMemoryStoreǁset_source_attribution__mutmut_7",
+      "removed": "\"UPDATE memories SET source_attribution = ?, tags = (\"",
+      "added": "\"UPDATE MEMORIES SET SOURCE_ATTRIBUTION = ?, TAGS = (\"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store.xǁSqliteMemoryStoreǁset_source_attribution__mutmut_9",
+      "removed": "\"SELECT json_group_array(\"",
+      "added": "\"select json_group_array(\"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store.xǁSqliteMemoryStoreǁset_source_attribution__mutmut_10",
+      "removed": "\"SELECT json_group_array(\"",
+      "added": "\"SELECT JSON_GROUP_ARRAY(\"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store.xǁSqliteMemoryStoreǁset_source_attribution__mutmut_12",
+      "removed": "\"CASE WHEN value LIKE 'prov:%' THEN ? ELSE value END) \"",
+      "added": "\"case when value like 'prov:%' then ? else value end) \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store.xǁSqliteMemoryStoreǁset_source_attribution__mutmut_13",
+      "removed": "\"CASE WHEN value LIKE 'prov:%' THEN ? ELSE value END) \"",
+      "added": "\"CASE WHEN VALUE LIKE 'PROV:%' THEN ? ELSE VALUE END) \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). The string literal 'prov:%' changes case too, and SQLite's LIKE is case-insensitive for ASCII letters by default (https://sqlite.org/lang_expr.html#like), so the same tags match. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store.xǁSqliteMemoryStoreǁset_source_attribution__mutmut_15",
+      "removed": "\"FROM json_each(memories.tags)) WHERE id = ?\",",
+      "added": "\"from json_each(memories.tags)) where id = ?\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store.xǁSqliteMemoryStoreǁset_source_attribution__mutmut_16",
+      "removed": "\"FROM json_each(memories.tags)) WHERE id = ?\",",
+      "added": "\"FROM JSON_EACH(MEMORIES.TAGS)) WHERE ID = ?\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
+      "issue": "#345"
     }
   ]
 }

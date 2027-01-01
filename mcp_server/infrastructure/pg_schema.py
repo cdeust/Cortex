@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, cast
 
+from mcp_server.infrastructure.cited_files import CITED_FILES_DDL
 from mcp_server.infrastructure.team_scope_backfill import TEAM_DECISION_BACKFILL_PG
 
 if TYPE_CHECKING:
@@ -868,11 +869,15 @@ $$ LANGUAGE plpgsql IMMUTABLE PARALLEL SAFE;
 
 EFFECTIVE_HEAT_FN = """
 -- source: ADR-0537
-CREATE OR REPLACE FUNCTION effective_heat(
-    m           memories,
-    t_now       TIMESTAMPTZ,
-    factor      REAL DEFAULT 1.0,
-    p_factor    REAL DEFAULT 0.99787
+-- source: ADR-1152 -- these columns and not the row: a row handed to PL/pgSQL
+-- brings its whole text, vector and word list from disk with it
+CREATE OR REPLACE FUNCTION effective_heat_of(
+    m_is_protected BOOLEAN, m_no_decay BOOLEAN, m_heat_base REAL,
+    m_heat_base_set_at TIMESTAMPTZ, m_last_accessed TIMESTAMPTZ,
+    m_created_at TIMESTAMPTZ, m_stage_entered_at TIMESTAMPTZ,
+    m_consolidation_stage TEXT, m_importance REAL, m_access_count INT,
+    m_schema_match_score REAL, m_emotional_valence REAL,
+    t_now TIMESTAMPTZ, factor REAL, p_factor REAL
 ) RETURNS REAL AS $$
 DECLARE
     hours_elapsed  DOUBLE PRECISION;
@@ -885,30 +890,30 @@ DECLARE
     eff_stage      TEXT;
 BEGIN
     -- source: ADR-0537
-    IF m.is_protected OR COALESCE(m.no_decay, FALSE) THEN
-        RETURN LEAST(1.0::REAL, GREATEST(0.0::REAL, m.heat_base * factor));
+    IF m_is_protected OR COALESCE(m_no_decay, FALSE) THEN
+        RETURN LEAST(1.0::REAL, GREATEST(0.0::REAL, m_heat_base * factor));
     END IF;
 
     -- source: ADR-0537
     hours_elapsed := GREATEST(0.0, EXTRACT(EPOCH FROM
-        (t_now - COALESCE(m.heat_base_set_at, m.last_accessed, m.created_at)))
+        (t_now - COALESCE(m_heat_base_set_at, m_last_accessed, m_created_at)))
         / 3600.0);
 
     -- source: ADR-0537
     stage_hours := GREATEST(0.0, EXTRACT(EPOCH FROM
-        (t_now - COALESCE(m.stage_entered_at, m.created_at))) / 3600.0);
+        (t_now - COALESCE(m_stage_entered_at, m_created_at))) / 3600.0);
 
     -- source: ADR-0537
     eff_stage := effective_stage(
-        m.consolidation_stage,
+        m_consolidation_stage,
         stage_hours,
-        m.importance,
-        m.access_count,
-        m.schema_match_score
+        m_importance,
+        m_access_count,
+        m_schema_match_score
     );
 
     -- source: ADR-0537
-    beta := 1.0 - 0.30 * ABS(COALESCE(m.emotional_valence, 0.0))
+    beta := 1.0 - 0.30 * ABS(COALESCE(m_emotional_valence, 0.0))
                 * (1.0 - EXP(-LEAST(stage_hours / 1.0, 80.0)));
 
     -- source: ADR-0537
@@ -921,14 +926,14 @@ BEGIN
 
     -- source: ADR-0537
     eff_decay_hours :=
-        alpha_integral(m.consolidation_stage, stage_hours,
-                       m.importance, m.access_count, m.schema_match_score)
-        - alpha_integral(m.consolidation_stage,
+        alpha_integral(m_consolidation_stage, stage_hours,
+                       m_importance, m_access_count, m_schema_match_score)
+        - alpha_integral(m_consolidation_stage,
                          GREATEST(0.0, stage_hours - hours_elapsed),
-                         m.importance, m.access_count, m.schema_match_score);
+                         m_importance, m_access_count, m_schema_match_score);
 
     -- source: ADR-0537
-    base_scaled := m.heat_base::DOUBLE PRECISION * factor::DOUBLE PRECISION;
+    base_scaled := m_heat_base::DOUBLE PRECISION * factor::DOUBLE PRECISION;
     decayed := base_scaled * POWER(p_factor::DOUBLE PRECISION,
                                    beta * eff_decay_hours);
 
@@ -939,6 +944,19 @@ BEGIN
     RETURN decayed::REAL;
 END;
 $$ LANGUAGE plpgsql STABLE PARALLEL SAFE;
+CREATE OR REPLACE FUNCTION effective_heat(
+    m           memories,
+    t_now       TIMESTAMPTZ,
+    factor      REAL DEFAULT 1.0,
+    p_factor    REAL DEFAULT 0.99787
+) RETURNS REAL AS $$
+    SELECT effective_heat_of(
+        m.is_protected, m.no_decay, m.heat_base, m.heat_base_set_at,
+        m.last_accessed, m.created_at, m.stage_entered_at,
+        m.consolidation_stage, m.importance, m.access_count,
+        m.schema_match_score, m.emotional_valence,
+        t_now, factor, p_factor)
+$$ LANGUAGE sql STABLE PARALLEL SAFE;
 """
 
 # source: ADR-0537
@@ -1063,17 +1081,6 @@ BEGIN
         FETCH FIRST (v_pool) ROWS WITH TIES
     ),
     -- source: ADR-0537
-    ngram AS (
-        SELECT c.id,
-               similarity(c.content, p_query_text)::REAL AS raw_score
-        FROM eligible c
-        WHERE effective_heat(c, NOW(), v_factor) >= p_min_heat
-          AND c.content % p_query_text
-          AND similarity(c.content, p_query_text) > 0.1
-        ORDER BY similarity(c.content, p_query_text) DESC
-        FETCH FIRST (v_pool) ROWS WITH TIES
-    ),
-    -- source: ADR-0537
     hot AS (
         SELECT c.id,
                effective_heat(c, NOW(), v_factor) AS raw_score
@@ -1099,9 +1106,17 @@ BEGIN
         SELECT m.* FROM current_memories m
         JOIN (
             SELECT id FROM vec UNION SELECT id FROM fts
-            UNION SELECT id FROM ngram UNION SELECT id FROM hot
-            UNION SELECT id FROM recency
+            UNION SELECT id FROM hot UNION SELECT id FROM recency
         ) pool_ids ON pool_ids.id = m.id
+    ),
+    -- source: ADR-1152 -- scores what the other signals found and adds no row:
+    -- as a pool of its own it read nearly every long text of the store
+    ngram AS (
+        SELECT t.id, t.raw_score
+        FROM (SELECT c.id,
+                     similarity(c.content, p_query_text)::REAL AS raw_score
+              FROM candidates c OFFSET 0) t
+        WHERE t.raw_score > 0.1
     ),
     -- source: ADR-0537
     vec_max  AS (SELECT COALESCE(MAX(raw_score), 0.001) AS hi FROM vec),
@@ -1209,9 +1224,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql STABLE
 -- source: ADR-0537
-SET plan_cache_mode = 'force_custom_plan'
--- source: ADR-0537
-SET pg_trgm.similarity_threshold = '0.1';
+SET plan_cache_mode = 'force_custom_plan';
 """
 
 # ── PL/pgSQL: spread_activation ──────────────────────────────────────────
@@ -1978,6 +1991,7 @@ def get_all_ddl() -> list[LiteralString]:
         ENTITIES_DDL,
         RELATIONSHIPS_DDL,
         MEMORY_ENTITIES_DDL,
+        CITED_FILES_DDL,
         WIKI_SCHEMA_DDL,
         WIKI_TRIGGERS_DDL,
         WIKI_LINK_TRIGGER_DDL,
@@ -2003,8 +2017,6 @@ def get_all_ddl() -> list[LiteralString]:
         GET_HOT_EMBEDDINGS_FN,
         GET_TEMPORAL_CO_ACCESS_FN,
     ]
-    result: list[str] = []
-    for block in blocks:
-        result.extend(_split_statements(block))
     # source: ADR-0537
+    result = [statement for block in blocks for statement in _split_statements(block)]
     return cast("list[LiteralString]", result)

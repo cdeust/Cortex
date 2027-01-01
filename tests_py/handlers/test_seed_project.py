@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 from mcp_server.handlers.seed_project import handler
+from mcp_server.handlers.seed_project_stages import stage_docs
 from mcp_server.infrastructure.memory_store import get_shared_store
 
 
@@ -122,3 +123,70 @@ def test_domain_auto_detected_from_directory_name(tmp_path: Path) -> None:
     res = asyncio.run(handler({"directory": str(repo)}))
     assert res["seeded"] is True
     assert res["domain"] == "auto-detect-me"
+
+
+def _docs_repo(tmp_path: Path, count: int) -> Path:
+    root = _make_repo(tmp_path, "docs-repo")
+    nested = root / "docs" / "adr" / "2026"
+    nested.mkdir(parents=True)
+    (root / "docs" / "node_modules").mkdir()
+    (root / "docs" / "node_modules" / "skip.md").write_text("vendored")
+    (root / "docs" / "guide.md").write_text("The guide.")
+    (root / "docs" / "empty.md").write_text("  ")
+    (root / "docs" / "image.png").write_text("not a document")
+    for i in range(count):
+        (nested / f"ADR-{i:03}.md").write_text(f"Decision {i}: we keep option {i}.")
+    return root
+
+
+def _titles(root: Path, **args) -> tuple[list[str], int]:
+    answer = asyncio.run(handler({"directory": str(root), "dry_run": True, **args}))
+    docs = [t for t in answer["titles"] if t.startswith("Doc: docs")]
+    return docs, answer["docs_left_out"]
+
+
+def test_documents_in_nested_folders_are_read(tmp_path: Path):
+    """Defect 7 of the installed 4.24.0: 25 decisions in docs/adr/, 20 kept,
+    none of those one folder deeper, and nothing said so."""
+    docs, left_out = _titles(_docs_repo(tmp_path, 25))
+    assert left_out == 0
+    assert docs[0] == f"Doc: {Path('docs/guide.md')}"
+    assert docs[1:] == [
+        f"Doc: {Path('docs/adr/2026') / f'ADR-{i:03}.md'}" for i in range(25)
+    ]
+
+
+def test_documents_over_the_cap_are_counted(tmp_path: Path):
+    root = _docs_repo(tmp_path, 5)
+    docs, left_out = _titles(root, max_docs=3)
+    # README.md, then docs/guide.md, then the first decision
+    assert (len(docs), left_out) == (2, 4)
+    answer = asyncio.run(
+        handler({"directory": str(root), "domain": "capped", "max_docs": 0})
+    )
+    assert (answer["docs_left_out"], answer["stages"]["docs"]) == (7, 0)
+
+
+def test_a_nested_decision_keeps_its_tag(tmp_path: Path):
+    root = _docs_repo(tmp_path, 1)
+    (root / "docs" / "adr" / "0001.md").write_text("The first decision.")
+    found = stage_docs(root, 65536)
+    tags = {d["title"]: d["tags"][1] for d in found if "docs" in d["title"][5:]}
+    assert tags[f"Doc: {Path('docs/adr/2026/ADR-000.md')}"] == "adr"
+    assert tags[f"Doc: {Path('docs/adr/0001.md')}"] == "adr"
+    assert tags[f"Doc: {Path('docs/guide.md')}"] == "docs"
+    first = next(d for d in found if d["title"].endswith("0001.md"))
+    assert first["content"] == "# 0001.md\n\nThe first decision."
+
+
+def test_a_file_is_read_up_to_the_size_asked_for(tmp_path: Path):
+    root = _make_repo(tmp_path, "long")
+    (root / "README.md").write_text("x" * 1024 + "PAST THE LIMIT")
+    (root / "docs").mkdir()
+    (root / "docs" / "guide.md").write_text("y" * 1024 + "PAST THE LIMIT")
+    args = {"directory": str(root), "domain": "long", "max_file_size_kb": 1}
+    asyncio.run(handler(args))
+    rows = get_shared_store().get_memories_for_domain("long", min_heat=0.0, limit=50)
+    for start in ("xxxx", "yyyy"):
+        assert any(start in row["content"] for row in rows)
+    assert not any("PAST THE LIMIT" in row["content"] for row in rows)

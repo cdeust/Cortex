@@ -114,3 +114,13 @@ def test_explicit_heat_base_set_at_overrides_created_at(store: PgMemoryStore) ->
     )
     # Clock reads the explicit anchor (≈1h), not the 365-day created_at.
     assert _hours_elapsed(store, mid) < 24.0
+
+
+def test_the_heat_of_a_memory_is_read_without_its_text(store: PgMemoryStore):
+    """ADR-1152: given the whole row, PostgreSQL read every text from disk."""
+    plan = store._execute(
+        "EXPLAIN (VERBOSE) SELECT effective_heat(m, NOW()) FROM memories m"
+    ).fetchall()
+    output = next(line for row in plan for line in row.values() if "Output:" in line)
+    assert "effective_heat_of(" in output
+    assert "m.*" not in output and "content" not in output

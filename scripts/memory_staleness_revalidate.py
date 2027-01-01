@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Re-validate file-existence staleness for memories — fleet-watch #110.
+"""Mark the memories whose cited files have gone since the write (#110).
 
 Usage
 -----
@@ -33,7 +33,7 @@ from mcp_server.handlers.consolidation.memory_staleness_pass import (  # noqa: E
     DEFAULT_STALENESS_SCAN_LIMIT,
     revalidate_staleness,
 )
-from mcp_server.handlers.validate_memory import _resolve_existing_paths  # noqa: E402
+from mcp_server.handlers.cited_files_check import all_statuses_today  # noqa: E402
 from mcp_server.infrastructure.memory_config import get_memory_settings  # noqa: E402
 from mcp_server.infrastructure.backend_resolution import settle_for_command  # noqa: E402
 from mcp_server.infrastructure.memory_store import get_shared_store  # noqa: E402
@@ -77,7 +77,10 @@ def main(argv=None) -> int:
     store = get_shared_store(settings.DB_PATH, settings.EMBEDDING_DIM)
     target = store if args.apply else _DryRunStore(store)
     counts = revalidate_staleness(
-        target, _resolve_existing_paths, limit=args.limit, threshold=args.threshold
+        target,
+        lambda page: all_statuses_today(page, store),
+        limit=args.limit,
+        threshold=args.threshold,
     )
     mode = "APPLIED" if args.apply else "DRY-RUN (no writes)"
     label = "marked_stale" if args.apply else "would_mark_stale"
