@@ -40,7 +40,7 @@ class _StaleStore(Protocol):
         self, limit: int, *, after_id: int, include_stale: bool, heads_only: bool
     ) -> list[dict[str, Any]]: ...
 
-    def mark_memory_stale(self, memory_id: int, stale: bool = True) -> None: ...
+    def mark_memory_stale(self, memory_id: int) -> None: ...
 
 
 def _mark_if_gone(
@@ -63,7 +63,7 @@ def _mark_if_gone(
         mem["id"], content, statuses=statuses, threshold=threshold
     )
     if report.is_stale:
-        store.mark_memory_stale(report.memory_id, True)
+        store.mark_memory_stale(report.memory_id)
         return True
     return False
 
