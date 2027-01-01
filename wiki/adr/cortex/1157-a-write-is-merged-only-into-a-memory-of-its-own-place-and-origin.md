@@ -10,7 +10,7 @@ title: A write is merged only into a memory of its own place and origin
 
 ## Status
 
-proposed. Amends ADR-0438 (what `try_curation` looks at). Uses the identity that issue #707 gave to exact duplicates.
+proposed. Amends ADR-0438 (what `try_curation` looks at). ADR-1159 then changes what an apparent contradiction does: a link, not a supersession. Uses the identity that issue #707 gave to exact duplicates.
 
 ## Context
 
@@ -54,7 +54,7 @@ The two stores differ on 8 writes of 600. The cause is not this rule: PostgreSQL
 
 ## Limits
 
-- **The contradiction test is a list of words** ("not", "removed", "never"…) present in one text and not in the other (`curation.detect_contradictions`, unchanged). It was idle on SQLite and now runs there. Over 6,070 commit messages of three repositories it fires 5 times, and a reading of the five finds no contradiction. The older memory is then kept in the store and hidden from `recall`. To be measured on decisions and corrected in its own change.
+- **The contradiction test is a list of words** ("not", "removed", "never"…) present in one text and not in the other (`curation.detect_contradictions`, unchanged). It was idle on SQLite and would now run there. Over 6,070 commit messages of three repositories it fires 5 times, and a reading of the five finds no contradiction. With this decision alone, the older memory is then hidden from `recall`. ADR-1159 keeps both visible.
 - A merged memory keeps its first date, and the entities of the added text are not linked to it.
 - The write gate and pattern separation still read the vector in the row, so on SQLite novelty by vector is a constant and no vector is moved. Older than this change, not corrected here.
 - What PostgreSQL merged across projects before this version stays merged.

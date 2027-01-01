@@ -3795,6 +3795,10 @@
     "ADR-1158": {
       "mirror": "ADR-1158-the-server-closes-its-store-and-leaves-when-the-host-stops-it.md",
       "path": "adr/cortex/1158-the-server-closes-its-store-and-leaves-when-the-host-stops-it.md"
+    },
+    "ADR-1159": {
+      "mirror": "ADR-1159-two-close-notes-that-seem-to-disagree-both-stay-visible.md",
+      "path": "adr/cortex/1159-two-close-notes-that-seem-to-disagree-both-stay-visible.md"
     }
   },
   "project": "cortex",

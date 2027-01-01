@@ -309,6 +309,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   tags of both (ADR-1157). On PostgreSQL a write of one project could be merged into a
   memory of another, and lost its tags.
 
+- Two close notes that seem to disagree are linked and `recall` shows both (ADR-1159).
+  Until now one word such as "not" in only one of them hid the older note.
+  `supersedes_id` still replaces a memory when the caller asks for it.
+
 - The server leaves as soon as its host stops it (ADR-1158). With PostgreSQL it took
   about 20 s once a tool had been called, and after a single stop signal it never left
   while its input stayed open.

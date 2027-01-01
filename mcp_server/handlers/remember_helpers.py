@@ -450,11 +450,12 @@ def try_curation(
     emb_engine: EmbeddingEngine,
     heat: float,
 ) -> tuple[str, int | None]:
-    """Decide create, merge, link or supersede; search and merge failures propagate.
+    """Decide create, merge or link; search and merge failures propagate.
 
     ``record``: what an exact duplicate of the write would hold. Only live memories of
     the same place and origin are looked at: the row keeps one of each, so a merge with
-    any other would hide the write or change who said it (ADR-1157).
+    any other would hide the write or change who said it (ADR-1157). Two close texts
+    that seem to disagree are linked and both stay visible (ADR-1159).
     """
     if not embedding or force:
         return "create", None
@@ -472,10 +473,9 @@ def try_curation(
             > _TEXTUAL_OVERLAP_THRESHOLD
         )
         action = curation.decide_curation_action(sim, overlap)
+        if action == "merge" and curation.detect_contradictions(content, [cand]):
+            action = "link"
         if action == "merge":
-            # source: ADR-0438
-            if curation.detect_contradictions(content, [cand]):
-                return "supersede", cand_id
             _do_merge(cand, record, embedding, heat, store, emb_engine)
             return "merge", cand_id
         if action == "link":

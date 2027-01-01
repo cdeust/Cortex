@@ -426,8 +426,8 @@ class _CurationFakeStore:
         pass
 
 
-class TestTryCurationSupersede:
-    """Phase 2 write-path: contradiction routes merge → supersede."""
+class TestTryCurationContradiction:
+    """Two close texts that seem to disagree are linked, not merged (ADR-1159)."""
 
     def _run(self, new_content: str, existing_content: str):
         from mcp_server.handlers.remember_helpers import try_curation
@@ -444,15 +444,15 @@ class TestTryCurationSupersede:
         )
         return action, mid, store
 
-    def test_contradiction_supersedes_instead_of_merging(self):
+    def test_contradiction_links_instead_of_merging(self):
         # New content carries a negation the existing one lacks → contradiction.
         action, mid, store = self._run(
             new_content="we no longer use postgres for the memory store",
             existing_content="we use postgres for the memory store",
         )
-        assert action == "supersede"
+        assert action == "link"
         assert mid == 42
-        assert store.merged is False, "supersede must NOT destroy the old row"
+        assert store.merged is False, "the older text must stay as it was"
 
     def test_near_duplicate_without_contradiction_still_merges(self):
         action, mid, store = self._run(

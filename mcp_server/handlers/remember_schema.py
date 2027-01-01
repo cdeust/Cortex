@@ -44,9 +44,9 @@ schema = {
                     "stored=new row; merged=folded into the most-similar existing "
                     "memory; rejected=exact replay or redundant per the "
                     "predictive-coding gate; "
-                    "superseded=new row replaces an older version (append-only edge "
-                    "posted); superseded_conflict=another writer superseded the target "
-                    "first — nothing was kept, rebase and retry."
+                    "superseded=new row replaces the version named by supersedes_id "
+                    "(append-only edge posted); superseded_conflict=another writer "
+                    "superseded the target first — nothing was kept, rebase and retry."
                 ),
             },
             "reason": {
@@ -256,7 +256,7 @@ schema = {
                     "'deliberate' (a considered, user- or agent-authored fact, "
                     "decision, or lesson — NEVER rejected by the gate for low novelty "
                     "and NEVER heat-folded; near-duplicates are still "
-                    "merged/linked/superseded by curation); 'derived' "
+                    "merged or linked by curation); 'derived' "
                     "(machine-synthesized from an existing corpus — "
                     "consolidation/memify, CLS semantic promotion, sleep-compute "
                     "auto-narration — judged by idempotence markers instead of the "

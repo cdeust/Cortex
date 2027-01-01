@@ -111,10 +111,10 @@ def test_a_superseded_memory_is_never_merged_into(store):
     assert store.get_memory(old)["content"] == _TEXT
 
 
-def test_a_contradiction_supersedes_and_changes_nothing_else(store):
+def test_a_contradiction_is_linked_and_changes_nothing_else(store):
     memory = _put(store, tags=["disk"])
     later = "deploy target is not server alpha"
-    assert _write(store, later, tags=["x"]) == ("supersede", memory)
+    assert _write(store, later, tags=["x"]) == ("link", memory)
     row = store.get_memory(memory)
     assert (row["content"], row["tags"]) == (_TEXT, ["disk"])
 
@@ -146,6 +146,28 @@ def test_through_the_tool_a_write_joins_its_own_project_only(store, tool):
     assert "plan" not in joined["tags"]
     assert apart["directory_context"] == "/w/two"
     assert apart["content"] == _TEXT + " there"
+
+
+def test_through_the_tool_two_notes_that_disagree_both_stay_visible(store, tool):
+    first = tool(_TEXT, "/w/one")
+    second = tool("deploy target is not server alpha", "/w/one")
+    assert second["action"] == "stored"
+    assert "superseded_id" not in second
+    older, newer = (store.get_memory(w["memory_id"]) for w in (first, second))
+    assert older["content"] == _TEXT
+    assert older["superseded_by_id"] is newer["supersedes_id"] is None
+    assert f"derived-src:{older['id']}" in newer["tags"]
+    found = {memory for memory, _ in store.search_fts("alpha")}
+    assert found == {older["id"], newer["id"]}
+
+
+def test_through_the_tool_a_correction_that_is_asked_for_still_replaces(store, tool):
+    first = tool(_TEXT, "/w/one")
+    later = "deploy target is not server alpha"
+    second = tool(later, "/w/one", supersedes_id=first["memory_id"])
+    assert second["action"] == "superseded"
+    older = store.get_memory(first["memory_id"])
+    assert older["superseded_by_id"] == second["memory_id"]
 
 
 def test_through_the_tool_a_forced_write_is_merged_into_nothing(tool):
