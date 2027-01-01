@@ -99,24 +99,18 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
         ``VEC0_K_MAX`` (8.5 ms at 40,000 rows against 345 ms for a scalar
         scan, 2026-10-15); a pool needing more, or a boundary group still
         open at that k, is read with the scalar ``vec_distance_l2``, which
-        computes the same ``distance_l2_sqr_float`` as the KNN. So is every pool
-        where the KNN cannot take the eligible ids.
+        computes the same ``distance_l2_sqr_float`` as the KNN.
 
         source: ADR-1109"""
-        k, knn = pool + 1, VEC0_FILTERS_IDS and pool < VEC0_K_MAX
-        if knn:
-            rows = self._vec_knn(query, k, filters)
-        else:
+        k = pool + 1
+        if k > VEC0_K_MAX:
             rows = self._vec_scalar(query, f"ORDER BY distance LIMIT {k}", (), filters)
+        else:
+            rows = self._vec_knn(query, k, filters)
         if len(rows) <= pool or rows[pool]["distance"] != rows[pool - 1]["distance"]:
             return rows[:pool]
         boundary = rows[pool - 1]["distance"]
-        while (
-            knn
-            and len(rows) == k
-            and rows[-1]["distance"] == boundary
-            and k < VEC0_K_MAX
-        ):
+        while len(rows) == k and rows[-1]["distance"] == boundary and k < VEC0_K_MAX:
             k = min(2 * k, VEC0_K_MAX)
             rows = self._vec_knn(query, k, filters)
         if len(rows) == k and rows[-1]["distance"] == boundary:
@@ -128,11 +122,18 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
         return [r for r in rows if r["distance"] <= boundary]
 
     def _vec_knn(self, query: bytes, k: int, filters: RecallFilters) -> list[Any]:
-        """source: ADR-1109"""
+        """The ``k`` nearest rows; by the scalar distance where the KNN cannot take
+        the eligible ids (``VEC0_FILTERS_IDS``).
+
+        source: ADR-1109
+        source: ADR-1151"""
+        if not VEC0_FILTERS_IDS:
+            return self._vec_scalar(query, f"ORDER BY distance LIMIT {k}", (), filters)
         ids, values = eligible_ids(filters)
         return self._conn.execute(
-            "SELECT rowid, distance FROM memories_vec WHERE embedding MATCH ? "  # noqa: S608 — ids is in-code literals; values are bound parameters (docs/ASSURANCE-CASE.md §5)
-            f"AND k = ? AND rowid IN ({ids}) ORDER BY distance",
+            f"""SELECT rowid, distance FROM memories_vec
+            WHERE embedding MATCH ? AND k = ? AND rowid IN ({ids})
+            ORDER BY distance""",  # noqa: S608 — ids is in-code literals; values are bound parameters (docs/ASSURANCE-CASE.md §5)
             (query, k, *values),
         ).fetchall()
 

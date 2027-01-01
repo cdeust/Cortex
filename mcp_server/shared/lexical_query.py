@@ -48,12 +48,13 @@ def fts5_any_word(text: str) -> str:
 
 def fts5_any_word_or_part(text: str) -> str:
     """``fts5_any_word``, a camelCase or snake_case word also matching by its parts."""
-    terms: dict[str, None] = {}
-    for word in content_words(text):
-        for term in (word.lower(), *split_identifier(word)):
-            if len(term) >= _MIN_TERM_CHARS and term not in _EMPTY_WORDS:
-                terms[term] = None
-    return " OR ".join(f'"{term}"' for term in terms)
+    terms = (
+        term
+        for word in content_words(text)
+        for term in (word.lower(), *split_identifier(word))
+        if len(term) >= _MIN_TERM_CHARS and term not in _EMPTY_WORDS
+    )
+    return " OR ".join(f'"{term}"' for term in dict.fromkeys(terms))
 
 
 def tsquery_any_word(text: str) -> str:

@@ -36,6 +36,8 @@ Measured 2027-01-01 (`benchmarks/two_stores/PROTOCOL.md`): 150 questions of Long
 
 `tests_py/infrastructure/test_sqlite_recall_project_first.py` fails on the code before. The naive reference of ADR-1109 (60 random stores, 5 recalls each), with the new rule in it, gives the same ids and the same scores bit for bit.
 
+Mutation testing of the changed functions (ADR-1122) first failed on six files of eight, with 92 mutants alive in four of them: most tests went through the whole store, and no test reached a tie group still open at the 4,096 neighbours of the KNN. `test_sqlite_recall_contributions.py` and `test_auto_recall_prompt_words.py` ask the functions themselves; none is left but three that change nothing, registered with their reason. The code written after the measure below (the count of words in one statement, the old loop of the KNN restored) gives the same ids and scores on the 150 questions at 67,000 memories, in the project and in the whole store.
+
 The `recall` tool with its reranker, the same 150 questions, intervals at 95 % by resampling the questions. The rows are in `benchmarks/results/two-stores/`.
 
 | Store | Memories | Reciprocal rank | Right memory in the first 10 | Empty answers |

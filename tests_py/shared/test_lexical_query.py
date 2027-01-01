@@ -69,6 +69,12 @@ def test_an_identifier_also_matches_by_its_parts():
     )
 
 
+def test_a_part_that_is_empty_or_one_letter_makes_no_term():
+    assert fts5_any_word_or_part("read_the_xAxis") == (
+        '"read_the_xaxis" OR "read" OR "axis"'
+    )
+
+
 def test_both_stores_ask_for_the_same_words():
     prompt = "Why does the hook's query miss it | & ! <-> :* \\ 'quoted'?"
     words = tsquery_any_word(prompt).split(" | ")

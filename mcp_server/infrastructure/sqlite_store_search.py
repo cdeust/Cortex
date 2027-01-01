@@ -122,20 +122,19 @@ class SqliteSearchMixin:
 
         The same rows as ``search_fts``. precondition: every word matches ``\\w+``.
         source: ADR-1149"""
-        scope, params = directory_scope_clause(directory_ancestors, column_prefix="m.")
-        where = f"NOT m.is_stale AND NOT m.is_benchmark {scope}"
+        scope, params = directory_scope_clause(directory_ancestors)
+        where = f"NOT is_stale AND NOT is_benchmark {scope}"
         total = self._conn.execute(
-            f"SELECT COUNT(*) AS n FROM current_memories m WHERE {where}",  # noqa: S608 — fixed in-code fragments; values are bound parameters (docs/ASSURANCE-CASE.md §5)
+            f"SELECT COUNT(*) AS n FROM current_memories WHERE {where}",  # noqa: S608 — fixed in-code fragments; values are bound parameters (docs/ASSURANCE-CASE.md §5)
             params,
         ).fetchone()["n"]
+        holding = f"""SELECT COUNT(*) AS n FROM memories_fts
+            JOIN current_memories m ON m.id = memories_fts.rowid
+            WHERE memories_fts MATCH ? AND {where}"""  # noqa: S608 — as above
         held = {}
         for word in words:
-            held[word] = self._conn.execute(
-                "SELECT COUNT(*) AS n FROM memories_fts "  # noqa: S608 — as above
-                "JOIN current_memories m ON m.id = memories_fts.rowid "
-                f"WHERE memories_fts MATCH ? AND {where}",
-                (f'"{word}"', *params),
-            ).fetchone()["n"]
+            row = self._conn.execute(holding, (f'"{word}"', *params)).fetchone()
+            held[word] = row["n"]
         return held, total
 
     def search_vectors(

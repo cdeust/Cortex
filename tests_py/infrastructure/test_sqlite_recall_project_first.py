@@ -102,13 +102,25 @@ def test_a_tie_group_past_the_list_keeps_the_project(store):
     assert found and min(found) > store.mine
 
 
+class _Recording:
+    """A connection that keeps the text of every statement."""
+
+    def __init__(self, conn):
+        self._inner, self.said = conn, []
+
+    def execute(self, sql, params=()):
+        self.said.append(sql)
+        return self._inner.execute(sql, params)
+
+
 def test_an_engine_that_cannot_filter_its_knn_gives_the_same_list(store, monkeypatch):
     """SQLite before 3.38 has no sqlite3_vtab_in: every distance is then read."""
     asked = (_vector(0.0), 1.0, 60, 10, (0.0, "other", None))
     expected = store._signal_vector(*asked)
     monkeypatch.setattr(signals, "VEC0_FILTERS_IDS", False)
-    monkeypatch.setattr(
-        store, "_vec_knn", lambda *_: pytest.fail("the KNN of vec0 was used")
-    )
+    monkeypatch.setattr(store, "_conn", _Recording(store._conn))
     assert store._signal_vector(*asked) == expected
     assert len(expected) == 10
+    said = store._conn.said
+    assert any("vec_distance_l2" in s for s in said)
+    assert not any("embedding MATCH" in s for s in said)

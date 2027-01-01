@@ -172,14 +172,14 @@ def _pg_result_entry(r: dict) -> dict:
     """One candidate row of PostgreSQL, in the shape the injection is written from."""
     return {
         "id": r["id"],
-        "content": r.get("content", ""),
-        "heat": r.get("heat", 0),
-        "domain": r.get("domain", ""),
-        "agent": r.get("agent_context", ""),
-        "protected": bool(r.get("is_protected")),
-        "created_at": r.get("created_at"),
-        "source_attribution": r.get("source_attribution", ""),
-        "is_stale": bool(r.get("is_stale")),
+        "content": r["content"],
+        "heat": r["heat"],
+        "domain": r["domain"],
+        "agent": r["agent_context"],
+        "protected": bool(r["is_protected"]),
+        "created_at": r["created_at"],
+        "source_attribution": r["source_attribution"],
+        "is_stale": bool(r["is_stale"]),
     }
 
 
