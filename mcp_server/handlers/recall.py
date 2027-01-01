@@ -568,12 +568,13 @@ def _fetch_by_id(
     # Copy before mutating: truncation must never write back into
     # whatever object the store handed us.
     memory = {**stored}
+    # on the whole text: a page may not hold the sentence that cites the file
+    tell_changed_files([memory], _get_store())
     content = memory.get("content") or ""
     if content_offset > 0:
         memory["content"] = content[content_offset:]
     memory["content_length"] = len(content)
     memory["content_offset"] = content_offset
-    tell_changed_files([memory], _get_store())
     resp = {"memories": [memory], "count": 1, "intent": "general"}
     settings = get_memory_settings()
     # Bound against the RESERVED budget so appending the self-describing

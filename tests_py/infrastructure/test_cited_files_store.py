@@ -52,6 +52,26 @@ def test_a_path_is_looked_up_in_its_project_and_not_where_the_server_runs(
     assert look_at("a.py", "").digest
 
 
+def test_a_path_of_another_sandbox_is_found_by_the_part_this_project_holds(tmp_path):
+    (tmp_path / "docs" / "adr").mkdir(parents=True)
+    (tmp_path / "docs" / "adr" / "a.md").write_text("a")
+    here = look_at("docs/adr/a.md", str(tmp_path))
+    assert here.digest
+    for path in ("/work/shop/docs/adr/a.md", "shop/docs/adr/a.md"):
+        assert look_at(path, str(tmp_path)) == here
+
+
+def test_a_file_that_went_is_never_taken_for_another_of_the_same_name(tmp_path):
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "README.md").write_text("the root one")
+    for path in (
+        "docs/adr/README.md",
+        str(tmp_path / "docs" / "adr" / "README.md"),
+        "/work/shop/docs/README.md",
+    ):
+        assert look_at(path, str(tmp_path)) == Seen(False), path
+
+
 def test_a_file_that_cannot_be_read_is_seen_without_a_digest(tmp_path, monkeypatch):
     (tmp_path / "a.py").write_text("x")
 

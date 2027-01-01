@@ -101,8 +101,12 @@ def changed_since(
 
     Empty when there is nothing to tell."""
     statuses = file_statuses(content, sorted(recorded), recorded, look)
+    was_there = [path for path, cited in recorded.items() if cited.seen.present]
+    # a word such as "moved" in the sentence may speak of something else: it keeps
+    # the memory from being marked stale, never the reader from being told
+    told = {path: statuses[path] for path in was_there}
     found = {
         "changed": with_status(statuses, CHANGED),
-        "gone": with_status(statuses, GONE),
+        "gone": with_status(told, GONE, REMOVAL_TOLD),
     }
     return {kind: paths for kind, paths in found.items() if paths}

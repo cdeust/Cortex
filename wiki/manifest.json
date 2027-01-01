@@ -3783,6 +3783,10 @@
     "ADR-1155": {
       "mirror": "ADR-1155-one-rule-says-which-words-a-memory-holds.md",
       "path": "adr/cortex/1155-one-rule-says-which-words-a-memory-holds.md"
+    },
+    "ADR-1156": {
+      "mirror": "ADR-1156-a-memory-never-stays-silent-about-a-file-it-lost.md",
+      "path": "adr/cortex/1156-a-memory-never-stays-silent-about-a-file-it-lost.md"
     }
   },
   "project": "cortex",

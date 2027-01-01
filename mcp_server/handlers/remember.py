@@ -25,6 +25,7 @@ from mcp_server.handlers.remember_helpers import (
     observe_gate,
     insert_and_post_process,
     try_block_replica_upsert,
+    keep_files_of,
     try_curation,
     update_user_mood_ema,
     validate_supersede_target,
@@ -371,7 +372,8 @@ async def _handler_impl(
         action, mid = try_curation(
             content, embedding, force, store, emb_engine, tags, mod["heat"]
         )
-        if action == "merge":
+        if action == "merge" and mid is not None:
+            keep_files_of(store, mid, content, directory)
             # Mood signal still updates on merge — the user authored the content,
             # whether we keep it as a new row or fold it into an existing one.
             update_user_mood_ema(content, source, store)

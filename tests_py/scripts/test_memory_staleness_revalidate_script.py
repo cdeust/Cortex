@@ -17,6 +17,7 @@ import pytest
 
 from mcp_server.core.cited_files import GONE, SAME
 from mcp_server.core.staleness import extract_file_references
+from mcp_server.handlers.cited_files_check import keep_cited_files
 from mcp_server.handlers.consolidation.memory_staleness_pass import (
     revalidate_staleness,
 )
@@ -82,3 +83,39 @@ def test_the_wrapper_forwards_heads_only_to_the_real_store(store_with_a_retracte
 
     assert ids(heads_only=False) == {old_id, new_id}
     assert ids(heads_only=True) == {new_id}
+
+
+@pytest.mark.parametrize("apply", [False, True])
+def test_the_command_runs_on_a_store_that_holds_memories(
+    tmp_path, monkeypatch, capsys, apply
+):
+    """``main`` itself: the sweep above is given another callback."""
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "here.py").write_text("x")
+    (tmp_path / "src" / "gone.py").write_text("x")
+    store = SqliteMemoryStore()
+    ids = []
+    for name in ("here", "gone"):
+        text = f"The loop of src/{name}.py retries."
+        ids.append(
+            store.insert_memory(
+                {
+                    "content": text,
+                    "source": "user",
+                    "domain": "staleness-command",
+                    "directory_context": str(tmp_path),
+                }
+            )
+        )
+        keep_cited_files(store, ids[-1], text, str(tmp_path))
+    (tmp_path / "src" / "gone.py").unlink()
+    script = _load_script()
+    monkeypatch.setattr(script, "get_shared_store", lambda *_: store)
+    monkeypatch.setattr(script, "settle_for_command", lambda _name: True)
+
+    assert script.main(["--apply"] if apply else []) == 0
+
+    label = "marked_stale" if apply else "would_mark_stale"
+    assert f"scanned=2 {label}=1" in capsys.readouterr().out
+    stale = [bool(store.get_memory(i)["is_stale"]) for i in ids]
+    assert stale == [False, apply]
