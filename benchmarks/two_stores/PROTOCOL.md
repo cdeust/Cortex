@@ -44,6 +44,11 @@ the same heat, so that only the word search is measured. "Before" is main at `7a
   project filter. So A is asked again with the store filled up to 67,000 memories by copies
   put in other projects, their vectors blurred with the same seeded noise. The lower bound
   must be above −0.05 there too. Time is reported; the tool has no 5 s limit.
+- Added 2027-01-01, after A on 67,000 memories failed (−0.127) and before its correction was
+  written: SQLite filters the project before it cuts its two lists, as PostgreSQL does
+  (ADR-1151). The correction has no number to choose. The same rule judges it, at both
+  sizes, on the same 150 questions. This is a second look at them, and it is reported as
+  one: the first answer stays in the table.
 
 ## Limits known before the results
 
@@ -64,7 +69,10 @@ For the hook, load a store of its own with `--equal-heat`, then ask with `hook`.
 PostgreSQL, set `DATABASE_URL` to an empty database named `bench_*`. Put another tree on
 `PYTHONPATH` to measure another version.
 
-`bench.py` was written for the repository after the runs, from the script that made them. For
-the hook with the floor it gives the same 50 rows of 50 on each store (tuning questions,
-2027-01-01). Its `recall` step has not been played yet. D, E and the store of 67,000
-memories were made by scripts that are not in the repository yet.
+To fill a store up to 67,000 memories, run `grow.py` on a copy of a loaded store. For E, run
+`writers.py` on an empty one.
+
+These programs were written for the repository after the runs, from the scripts that made
+them. What was checked on 2027-01-01: for the hook with the floor, `bench.py` gives the same
+50 rows of 50 on each store (tuning questions); `grow.py` gives the same copies on both
+stores. Not played yet from here: the `recall` step of `bench.py`, and `writers.py`.

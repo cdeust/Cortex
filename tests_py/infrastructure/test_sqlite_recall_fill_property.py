@@ -91,23 +91,29 @@ def _with_ties(rows: list, pool: int) -> list:
     return [r for i, r in enumerate(rows) if i < pool or r[1] == boundary]
 
 
+def _eligible(args: dict) -> tuple[str, list]:
+    """What this caller may receive: a condition on ``current_memories``, its values."""
+    cond, params = "heat_base >= ? AND NOT is_stale", [args["min_heat"]]
+    for column in ("domain", "directory_context"):
+        value = args["domain" if column == "domain" else "directory"]
+        if value:
+            cond += f" AND ({column} = ? OR is_global = 1)"
+            params.append(value)
+    return cond, params
+
+
 def _signal_rows(store, args: dict, pool: int) -> list[list]:
-    c, (min_heat, domain) = store._conn, (args["min_heat"], args["domain"])
-    w = args["weights"]
-    cond, params = "heat_base >= ? AND NOT is_stale", [min_heat]
-    if domain:
-        cond, params = cond + " AND (domain = ? OR is_global = 1)", [*params, domain]
-    if args["directory"]:
-        cond += " AND (directory_context = ? OR is_global = 1)"
-        params = [*params, args["directory"]]
+    c, w, (cond, params) = store._conn, args["weights"], _eligible(args)
+    # source: ADR-1151 -- every signal ranks only what this caller may receive.
+    eligible = f"SELECT id FROM current_memories WHERE {cond}"  # noqa: S608 — test fixture literals
     out = [[], [], [], []]
     if w["vector"] > 0 and args["emb"] is not None:
         out[0] = [
             (r["rowid"], r["d"])
             for r in c.execute(
                 "SELECT rowid, vec_distance_l2(embedding, ?) AS d"
-                " FROM memories_vec ORDER BY d",
-                (args["emb"],),
+                f" FROM memories_vec WHERE rowid IN ({eligible}) ORDER BY d",  # noqa: S608 — test fixture literals
+                (args["emb"], *params),
             ).fetchall()
         ]
     match = fts5_any_word_or_part(args["text"])
@@ -116,8 +122,8 @@ def _signal_rows(store, args: dict, pool: int) -> list[list]:
             (r["rowid"], r["s"])
             for r in c.execute(
                 "SELECT rowid, bm25(memories_fts) AS s FROM memories_fts"
-                " WHERE memories_fts MATCH ? ORDER BY s",
-                (match,),
+                f" WHERE memories_fts MATCH ? AND +rowid IN ({eligible}) ORDER BY s",  # noqa: S608 — test fixture literals
+                (match, *params),
             ).fetchall()
         ]
     for i, col in ((2, "heat_base"), (3, "created_at")):

@@ -16,7 +16,11 @@ from typing import Any
 import numpy as np
 
 from mcp_server.shared.lexical_query import fts5_any_word_or_part
-from mcp_server.infrastructure.sqlite_scope_clause import directory_scope_clause
+from mcp_server.infrastructure.sqlite_scope_clause import (
+    RecallFilters,
+    directory_scope_clause,
+    eligible_ids,
+)
 from mcp_server.shared.tie_groups import TieGroup, group_credit, ranked_credits
 
 # source: ADR-1109 -- fusion position of the FTS5 signal (vector 0, FTS5 1,
@@ -36,7 +40,7 @@ class SqliteSearchMixin:
         ...
 
     def _signal_fts(
-        self, query_text: str, weight: float, k: int, pool: int
+        self, query_text: str, weight: float, k: int, pool: int, filters: RecallFilters
     ) -> tuple[list[tuple[int, float]], TieGroup | None]:
         """Rank-fuse the FTS5 pool by ``bm25``; a boundary group past the
         pool comes back as a ``TieGroup`` (ADR-1109). Query failures propagate.
@@ -48,32 +52,35 @@ class SqliteSearchMixin:
         match = fts5_any_word_or_part(query_text)
         if not match:
             return [], None
-        return self._fts_pool(match, weight, k, pool)
+        return self._fts_pool(match, (weight, k, pool), filters)
 
     def _fts_pool(
-        self, match: str, weight: float, k: int, pool: int
+        self, match: str, fusion: tuple[float, int, int], filters: RecallFilters
     ) -> tuple[list[tuple[int, float]], TieGroup | None]:
-        """source: ADR-1109"""
+        """The pool is cut among the rows that the recall may return (ADR-1151).
+
+        source: ADR-1109"""
+        (weight, k, pool), (ids, values) = fusion, eligible_ids(filters)
+        # source: ADR-1151 -- "+rowid": without it SQLite runs the word search once
+        # for each eligible id (over 12 s at 67,000, against 0.09 s).
+        found = f"FROM memories_fts WHERE memories_fts MATCH ? AND +rowid IN ({ids})"
         rows = self._conn.execute(
-            "SELECT rowid, bm25(memories_fts) AS score FROM memories_fts "
-            "WHERE memories_fts MATCH ? ORDER BY score LIMIT ?",
-            (match, pool + 1),
+            f"SELECT rowid, bm25(memories_fts) AS score {found} ORDER BY score LIMIT ?",  # noqa: S608 — found is in-code literals; values are bound parameters (docs/ASSURANCE-CASE.md §5)
+            (match, *values, pool + 1),
         ).fetchall()
         if len(rows) <= pool or rows[pool]["score"] != rows[pool - 1]["score"]:
             ranked = [(r["rowid"], r["score"]) for r in rows[:pool]]
             return ranked_credits(ranked, weight, k), None
         boundary = rows[pool - 1]["score"]
         head = [(r["rowid"], r["score"]) for r in rows[:pool] if r["score"] != boundary]
-        tied = "FROM memories_fts WHERE memories_fts MATCH ? AND bm25(memories_fts) = ?"
+        tied, params = f"{found} AND bm25(memories_fts) = ?", (match, *values, boundary)
         size = self._conn.execute(
             f"SELECT count(*) AS n {tied}",
-            (match, boundary),  # noqa: S608 — tied is an in-code literal; values are bound parameters (docs/ASSURANCE-CASE.md §5)
+            params,  # noqa: S608 — tied is an in-code literal; values are bound parameters (docs/ASSURANCE-CASE.md §5)
         ).fetchall()[0]["n"]
         credit = group_credit(len(head), size, weight, k)
         where = f"m.id IN (SELECT rowid {tied})"
-        return ranked_credits(head, weight, k), TieGroup(
-            FTS, credit, where, (match, boundary)
-        )
+        return ranked_credits(head, weight, k), TieGroup(FTS, credit, where, params)
 
     def search_fts(
         self,

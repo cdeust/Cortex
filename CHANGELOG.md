@@ -158,6 +158,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The prompt hook and the word signal of `recall` match a memory that holds one content word
+  of the text, by the same rule on both stores. The hook then says nothing when no memory
+  is close enough to the prompt (ADR-1149).
 - The Claude review workflow is ready for a PR whose branch was rebased onto main
   (ADR-1147, first of two pull requests). Its prompt told the review to read only the
   commits pushed after the last reviewed one, and after a rebase that commit is no
@@ -313,6 +316,10 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `recall` on SQLite no longer loses a project's memories behind those of other projects: its
+  vector and word lists are now cut among the memories that the caller may receive, as on
+  PostgreSQL (ADR-1151, issues #708 and #742). On 67,000 memories, 25 questions of 150 got
+  an empty answer before.
 - Dependabot keeps Docker's Python 3.14 patch and digest updates but does not
   propose Python 3.15 or newer until the locked native wheels support it.
   The Dockerfiles and wheel compatibility checks are unchanged (PRs #1034,

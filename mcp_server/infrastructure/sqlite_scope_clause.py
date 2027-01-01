@@ -1,4 +1,4 @@
-"""SQLite WHERE-clause fragment for project-directory scoping.
+"""SQLite WHERE-clause fragments: project scoping, and what a recall may return.
 
 One place both ``get_hot_memories`` and ``search_fts`` (sqlite_store_queries.py,
 sqlite_store_search.py) build the predicate from, so the SQL text and the bind
@@ -8,6 +8,8 @@ already-truncated result set).
 """
 
 from __future__ import annotations
+
+from typing import Any
 
 from mcp_server.infrastructure.pg_scope_clause import normalized_directory_column
 
@@ -41,3 +43,34 @@ def directory_scope_clause(
         f"{normalized_directory_column(column_prefix)} IN ({placeholders})) "
     )
     return clause, tuple(directory_ancestors)
+
+
+# The filters of a recall: lowest heat, domain, directory.
+RecallFilters = tuple[float, str | None, str | None]
+
+
+def recall_conditions(
+    filters: RecallFilters, column_prefix: str = ""
+) -> tuple[list[str], list[Any]]:
+    """What a row of ``current_memories`` must hold for a recall to return it.
+
+    source: ADR-0616"""
+    (min_heat, domain, directory), a = filters, column_prefix
+    conds = [f"{a}heat_base >= ?", f"NOT {a}is_stale"]
+    params: list[Any] = [min_heat]
+    if domain:
+        conds.append(f"({a}domain = ? OR {a}is_global = 1)")
+        params.append(domain)
+    if directory:
+        conds.append(f"({a}directory_context = ? OR {a}is_global = 1)")
+        params.append(directory)
+    return conds, params
+
+
+def eligible_ids(filters: RecallFilters) -> tuple[str, tuple[Any, ...]]:
+    """A subquery of the ids that a recall may return, and its bound values.
+
+    source: ADR-1151"""
+    conds, params = recall_conditions(filters)
+    where = " AND ".join(conds)
+    return f"SELECT id FROM current_memories WHERE {where}", tuple(params)  # noqa: S608 — conditions are in-code literals; values are bound parameters (docs/ASSURANCE-CASE.md §5)

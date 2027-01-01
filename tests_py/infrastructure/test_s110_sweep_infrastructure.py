@@ -103,7 +103,7 @@ class TestSqliteVecIndexSignals:
     def test_rrf_fts_signal_failure_raises(self, sqlite_store):
         sqlite_store._conn = _VecPoisonConn(sqlite_store._conn, "memories_fts")
         with pytest.raises(RuntimeError, match="poisoned: memories_fts"):
-            sqlite_store._signal_fts("hello world", 1.0, 60, 10)
+            sqlite_store._signal_fts("hello world", 1.0, 60, 10, (0.0, None, None))
         assert "sqlite_store.rrf_fts_signal" not in silent_failure.status()
 
     def test_rrf_vector_signal_failure_raises(self, sqlite_store):
@@ -113,7 +113,7 @@ class TestSqliteVecIndexSignals:
         sqlite_store._conn = _VecPoisonConn(sqlite_store._conn, "memories_vec")
         emb = np.zeros(4, dtype=np.float32).tobytes()
         with pytest.raises(RuntimeError, match="poisoned: memories_vec"):
-            sqlite_store._signal_vector(emb, 1.0, 60, 10)
+            sqlite_store._signal_vector(emb, 1.0, 60, 10, (0.0, None, None))
         assert "sqlite_store.rrf_vector_signal" not in silent_failure.status()
 
     def test_pre_migration_value_write_is_still_a_noop(self, sqlite_store):
