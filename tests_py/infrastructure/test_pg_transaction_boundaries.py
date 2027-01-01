@@ -37,6 +37,10 @@ def store():
 def test_decay_releases_transaction_and_pool_before_yield(store):
     for index in range(3):
         store.insert_memory({"content": f"decay boundary {index}"})
+    # A request to a pool still opening its first connection makes it open a
+    # second one, which both checks below mistake for one the generator holds.
+    # Once the pool is ready, the generator's requests open none (ADR-1154).
+    store.batch_pool.wait()
     chunks = store.iter_memories_for_decay(chunk_size=1)
     try:
         assert len(next(chunks)) == 1
