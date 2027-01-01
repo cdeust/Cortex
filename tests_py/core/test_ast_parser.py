@@ -14,6 +14,7 @@ grew with the Go/Swift/Rust wrapper classes below, under the repo's
 from __future__ import annotations
 
 import sys
+from importlib.util import find_spec
 
 import pytest
 
@@ -138,8 +139,12 @@ def standalone_func(x: int) -> str:
 def test_is_available_reflects_installed_tree_sitter() -> None:
     """Pins is_available()'s True branch — a mutant flipping it to False
     would still leave every _HAS_TREE_SITTER-gated assertion above passing
-    trivially (the gated branch is simply skipped)."""
-    if not _HAS_TREE_SITTER:
+    trivially (the gated branch is simply skipped).
+
+    The skip asks whether the pack is installed, not `is_available()`: an
+    installed pack without the function that the parser calls makes
+    `is_available()` False, and 157 tests skip in silence (pack 2.2.0)."""
+    if find_spec("tree_sitter_language_pack") is None:
         pytest.skip("tree-sitter not installed")
     assert is_available() is True
 

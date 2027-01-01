@@ -141,6 +141,9 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The `codebase` extra needs `tree-sitter-language-pack` 2.2. Its version 2 has no
+  `get_parser`, so the parser is asked of `Pack.default()`. The Python docstring and the
+  Rust `use` with an attribute are read where the new grammars put them.
 - The prompt hook and the word signal of `recall` match a memory that holds one content word
   of the text, by the same rule on both stores. The hook then says nothing when no memory
   is close enough to the prompt (ADR-1149).

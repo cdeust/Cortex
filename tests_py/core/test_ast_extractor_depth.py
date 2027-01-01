@@ -106,9 +106,9 @@ _CASES = [
 def test_extractor_survives_an_ast_deeper_than_the_recursion_limit(
     language: str, source: bytes, module: str, entry_point: str
 ) -> None:
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
-    root = get_parser(language).parse(source).root_node
+    root = grammar_parser(language).parse(source).root_node
 
     depth = _ast_depth(root)
     assert depth > sys.getrecursionlimit(), (
@@ -123,14 +123,14 @@ def test_call_extraction_survives_a_deep_ast() -> None:
     """`extract_calls_per_function` drives `_walk_for_calls`, the second
     full-tree walker in `ast_extractors` and the one carrying class scope.
     """
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
     from mcp_server.core.ast_extractors import extract_calls_per_function
 
     source = (
         b"class C:\n    def m(self):\n        return " + _OPEN + b"1" + _CLOSE + b"\n"
     )
-    root = get_parser("python").parse(source).root_node
+    root = grammar_parser("python").parse(source).root_node
     assert _ast_depth(root) > sys.getrecursionlimit()
 
     out = extract_calls_per_function(root, source)

@@ -44,9 +44,9 @@ pytestmark = pytest.mark.skipif(
 
 
 def _defs(language: str, source: bytes, extractor) -> list[tuple[str, str]]:
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
-    root = get_parser(language).parse(source).root_node
+    root = grammar_parser(language).parse(source).root_node
     return [(d.name, d.kind) for d in extractor(root, source)]
 
 
@@ -178,9 +178,9 @@ class TestKotlin:
         syntax error the definitions come from error recovery, which changes
         between grammar releases (the reason this fixture was rewritten).
         """
-        from tree_sitter_language_pack import get_parser
+        from mcp_server.core.ast_parser import grammar_parser
 
-        assert not get_parser("kotlin").parse(KOTLIN_SOURCE).root_node.has_error
+        assert not grammar_parser("kotlin").parse(KOTLIN_SOURCE).root_node.has_error
 
     def test_bare_object_declaration_emits_a_type_entry(self) -> None:
         """`object O { ... }` with no supertype is an `object_declaration`
@@ -344,11 +344,11 @@ class TestCallExtraction:
     """
 
     def _calls(self, source: bytes) -> dict[str, list[str]]:
-        from tree_sitter_language_pack import get_parser
+        from mcp_server.core.ast_parser import grammar_parser
 
         from mcp_server.core.ast_extractors import extract_calls_per_function
 
-        root = get_parser("python").parse(source).root_node
+        root = grammar_parser("python").parse(source).root_node
         return extract_calls_per_function(root, source)
 
     def test_exact_call_map_including_key_order(self) -> None:
