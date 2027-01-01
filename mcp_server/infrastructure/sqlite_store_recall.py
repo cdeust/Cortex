@@ -31,6 +31,7 @@ from mcp_server.infrastructure.sqlite_store_recall_signals import (
     SqliteRecallSignalsMixin,
     json_ids,
 )
+from mcp_server.infrastructure.sqlite_scope_clause import RecallFilters
 from mcp_server.infrastructure.sqlite_store_search import FTS
 from mcp_server.shared.tie_groups import TieGroup, ordered_sum
 
@@ -137,19 +138,21 @@ class SqliteRecallMixin(SqliteRecallSignalsMixin):
         query_embedding: bytes | None,
         w: dict[str, float],
         fusion: tuple[int, int],
-        filters: tuple[float, str | None, str | None],
+        filters: RecallFilters,
     ) -> tuple[dict[int, list[tuple[int, float]]], list[TieGroup | PendingGroup]]:
         """Each signal's row-by-row credits per id, and its predicate groups
         (column groups still to be counted).
 
         source: ADR-1109"""
         k, pool = fusion
-        vec = self._signal_vector(query_embedding, w.get("vector", 1.0), k, pool)
+        vec = self._signal_vector(
+            query_embedding, w.get("vector", 1.0), k, pool, filters
+        )
         heat = (w.get("heat", 0.3), k, pool)
         recency = (w.get("recency", 0.0), k, pool)
         signals = [
             (VEC, (vec, None)),
-            (FTS, self._signal_fts(query_text, w.get("fts", 0.5), k, pool)),
+            (FTS, self._signal_fts(query_text, w.get("fts", 0.5), k, pool, filters)),
             (
                 HEAT,
                 self._signal_column(HEAT, "heat_base", _HEAT_ORDER, heat, filters),
@@ -252,7 +255,7 @@ class SqliteRecallMixin(SqliteRecallSignalsMixin):
     def _fetch_ranked_results(
         self,
         best: list[tuple[float, str, int]],
-        filters: tuple[float, str | None, str | None],
+        filters: RecallFilters,
     ) -> list[dict[str, Any]]:
         """source: ADR-0616"""
         # source: ADR-0616

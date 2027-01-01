@@ -10,9 +10,10 @@ installed, every conversation has memory context automatically.
 
 Strategy:
   1. Receive user message text from stdin JSON
-  2. Run a fast FTS query — PG plainto_tsquery, or SQLite FTS5 through
-     the store abstraction on the zero-config backend — plus heat filter
-     (no embedding load either way)
+  2. Run a fast FTS query — PG tsvector, or SQLite FTS5 through the store
+     abstraction on the zero-config backend — plus heat filter (no
+     embedding load either way). One content word of the prompt is
+     enough on both (ADR-1149)
   3. If relevant memories found, format as compact context block
   4. Exit 0 → stdout injected into Claude's context
   5. If nothing found, exit 1 → no injection, no noise
@@ -54,22 +55,23 @@ from mcp_server.shared.injection_markers import (
 )
 from mcp_server.hooks._telemetry import observe_hook
 from mcp_server.shared.freshness import provenance_suffix
+from mcp_server.shared.lexical_query import content_words, fts5_any_word
 from mcp_server.shared.database_url import named_database_url
 from mcp_server.shared.project_scope import project_ancestors, resolve_project_root
-from mcp_server.infrastructure.pg_scope_clause import pg_scope_predicate
+from mcp_server.core.prompt_relevance import closest, words_to_search
+from mcp_server.infrastructure.pg_prompt_search import count_words, memories_holding
 
 _LOG_PREFIX = "[cortex-auto-recall]"
-# source: ADR-1080 -- the project predicate, one text-array param, its
-# directory_context normalized as project_ancestors is (issue #692).
-_SCOPE = pg_scope_predicate("m.")
 # source: issues #703/#704 -- only shared resolution supplies a PostgreSQL URL.
 _DATABASE_URL = named_database_url(os.environ.get("DATABASE_URL"))
 _MAX_MEMORIES = 3
+# source: ADR-1149 -- the memories whose closeness to the prompt is computed; a choice
+_CANDIDATES = 50
+# source: ADR-0485
+_MAX_QUERY_CHARS = 200
 _MIN_HEAT = 0.15
 _MIN_QUERY_LENGTH = 10
 _MAX_INJECTION_CHARS = 800  # Keep compact — don't flood context
-# source: ADR-0485
-_MIN_FTS_TERM_CHARS = 2
 _MAX_MEMORY_CHARS = 200
 
 # Skip recall for meta/system messages
@@ -132,12 +134,18 @@ def _connect():
         return None
 
 
+def _asked_words(query: str) -> list[str]:
+    """The content words of the prompt, lowercase, once each."""
+    found = content_words(query[:_MAX_QUERY_CHARS])
+    return list(dict.fromkeys(word.lower() for word in found))
+
+
 def _recall_memories(conn, query: str, project_root: str | None = None) -> list[dict]:
     """Fast FTS-based recall against PG. No embedding model needed.
 
-    Uses plainto_tsquery for natural language matching against the
-    content_tsv tsvector column. Combined with heat filter to surface
-    important memories.
+    Looks at the memories that hold one content word of the prompt and
+    keeps those close enough to it, as SQLite does (ADR-1149). Combined
+    with heat filter to surface important memories.
 
     Each result keeps the memory ``id`` — the injection receipt (T2)
     records exactly which memories entered the context. The project
@@ -145,55 +153,45 @@ def _recall_memories(conn, query: str, project_root: str | None = None) -> list[
     output it would let foreign-project rows outrank and starve the
     project's own rows out of the LIMIT window (issue #604 follow-up).
     """
-    results = []
-    ancestors = project_ancestors(project_root)
-
-    # source: ADR-0485
+    words, ancestors = _asked_words(query), project_ancestors(project_root)
+    if not words:
+        return []
     try:
-        rows = conn.execute(
-            (
-                # source: ADR-0485
-                f"""
-            SELECT m.id, m.content,
-                   effective_heat(m, NOW()) AS heat,
-                   m.domain, m.agent_context, m.is_protected,
-                   m.created_at, m.source_attribution, m.is_stale,
-                   ts_rank_cd(m.content_tsv, q) AS rank
-            FROM memories m
-                 JOIN current_memories cm ON cm.id = m.id,
-                 plainto_tsquery('english', %s) q
-            WHERE m.content_tsv @@ q
-              AND effective_heat(m, NOW()) >= %s
-              AND NOT m.is_benchmark
-              AND m.superseded_by_id IS NULL
-              AND {_SCOPE}
-            -- source: ADR-1106 -- exact ties go to the newer memory.
-            ORDER BY m.is_protected DESC, rank DESC, effective_heat(m, NOW()) DESC,
-                     m.created_at DESC, m.id DESC
-            LIMIT %s
-            """  # noqa: S608 — _SCOPE is the fixed fragment from pg_scope_predicate; values are bound parameters (docs/ASSURANCE-CASE.md §5)
-            ),
-            (query[:200], _MIN_HEAT, ancestors, _MAX_MEMORIES + 2),
-        ).fetchall()
-
-        for r in rows:
-            results.append(
-                {
-                    "id": r["id"],
-                    "content": r.get("content", ""),
-                    "heat": r.get("heat", 0),
-                    "domain": r.get("domain", ""),
-                    "agent": r.get("agent_context", ""),
-                    "protected": bool(r.get("is_protected")),
-                    "created_at": r.get("created_at"),
-                    "source_attribution": r.get("source_attribution", ""),
-                    "is_stale": bool(r.get("is_stale")),
-                }
-            )
+        held, total = count_words(conn, words, ancestors)
+        searched = words_to_search(held)
+        if not searched:
+            return []
+        rows = memories_holding(conn, searched, ancestors, _MIN_HEAT, _CANDIDATES)
     except Exception as exc:  # noqa: BLE001 — hook boundary — failure is logged to the hook log; the hook stays non-fatal
         _log(f"FTS query failed: {exc}")
+        return []
+    return _closest_first([_pg_result_entry(r) for r in rows], held, total)
 
-    return results[:_MAX_MEMORIES]
+
+def _pg_result_entry(r: dict) -> dict:
+    """One candidate row of PostgreSQL, in the shape the injection is written from."""
+    return {
+        "id": r["id"],
+        "content": r["content"],
+        "heat": r["heat"],
+        "domain": r["domain"],
+        "agent": r["agent_context"],
+        "protected": bool(r["is_protected"]),
+        "created_at": r["created_at"],
+        "source_attribution": r["source_attribution"],
+        "is_stale": bool(r["is_stale"]),
+    }
+
+
+def _closest_first(
+    candidates: list[dict], held: dict[str, int], total: int
+) -> list[dict]:
+    """The candidates close enough to the prompt, decisions first; [] is silence."""
+    places = closest(held, total, [m["content"] for m in candidates])
+    shown = [candidates[place] for place in places]
+    # source: ADR-0485
+    shown.sort(key=lambda m: not m["protected"])
+    return shown[:_MAX_MEMORIES]
 
 
 # ── SQLite backend path (zero-config plugin default) ─────────────────────
@@ -207,21 +205,6 @@ def _backend_is_sqlite() -> bool:
         return effective_backend(os.environ) == "sqlite"
     except ImportError:
         return False
-
-
-def _fts_query_from_prompt(query: str) -> str:
-    """Build a defensive FTS5 OR-query from the prompt's content words.
-
-    source: ADR-0485"""
-    from mcp_server.shared.text import STOPWORDS  # noqa: PLC0415 — hook latency boundary: the per-event hook process defers the handler/store stack (hook boot ~0.05 s vs ~0.6 s registry import, measured 2026-07-28)
-
-    # \W+ split mirrors shared.text._SPLIT_RE (kept private there).
-    terms = [
-        w
-        for w in re.split(r"\W+", query.lower())
-        if len(w) >= _MIN_FTS_TERM_CHARS and w not in STOPWORDS
-    ]
-    return " OR ".join(f'"{t}"' for t in terms)
 
 
 def _sqlite_result_entry(memory_id: int, m: dict, heat: float) -> dict:
@@ -253,14 +236,17 @@ def _recall_memories_sqlite(
     supersession chain heads and non-stale rows (current_memories join)
     and returns [] on any FTS5 error.
     """
-    fts_query = _fts_query_from_prompt(query[:200])
-    if not fts_query:
+    words, ancestors = _asked_words(query), project_ancestors(project_root)
+    if not words:
         return []
-    ancestors = project_ancestors(project_root)
+    held, total = store.count_fts(words, ancestors)
+    searched = words_to_search(held)
+    if not searched:
+        return []
     hits = store.search_fts(
-        fts_query, limit=_MAX_MEMORIES + 2, directory_ancestors=ancestors
+        fts5_any_word(" ".join(searched)), _CANDIDATES, directory_ancestors=ancestors
     )
-    results = []
+    candidates = []
     for memory_id, _score in hits:
         m = store.get_memory(memory_id)
         if not m or m.get("is_benchmark"):
@@ -268,10 +254,8 @@ def _recall_memories_sqlite(
         heat = float(m.get("heat") or 0.0)
         if heat < _MIN_HEAT:
             continue
-        results.append(_sqlite_result_entry(memory_id, m, heat))
-    # source: ADR-0485
-    results.sort(key=lambda m: not m["protected"])
-    return results[:_MAX_MEMORIES]
+        candidates.append(_sqlite_result_entry(memory_id, m, heat))
+    return _closest_first(candidates, held, total)
 
 
 def _process_event_sqlite(event: dict[str, Any], query: str) -> None:

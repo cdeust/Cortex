@@ -152,8 +152,6 @@ def test_auto_recall_injects_relevant_memory(_seeded_db: str) -> None:
     which does not exist as a column. The fixed version uses
     ``effective_heat(m, NOW())`` and must return rows.
     """
-    # plainto_tsquery joins terms with AND — every word must appear in
-    # the seeded content for FTS to match.
     result = _run_hook("freight delivery routing", _seeded_db)
 
     # Hook always exits 0 (never blocks user input) — but the meaningful
@@ -167,6 +165,30 @@ def test_auto_recall_injects_relevant_memory(_seeded_db: str) -> None:
         f"stderr={result.stderr!r} db={_seeded_db}"
     )
     assert "Cortex context" in result.stdout
+
+
+def test_a_word_the_memory_lacks_does_not_silence_the_recall(_seeded_db: str) -> None:
+    """The prompt and the memory need not hold the same words (ADR-1149)."""
+    result = _run_hook("why is the freight delivery routing so late?", _seeded_db)
+    assert result.returncode == 0
+    assert "freight delivery routing" in result.stdout
+    assert "tomatoes" not in result.stdout
+
+
+def test_a_prompt_about_something_else_is_silence(_seeded_db: str) -> None:
+    """Two words in common do not make a memory apply (ADR-1149)."""
+    result = _run_hook(
+        "rename the freight table, drop its delivery column and update the "
+        "payment tests",
+        _seeded_db,
+    )
+    assert (result.returncode, result.stdout) == (0, "")
+
+
+def test_a_prompt_of_empty_words_asks_postgresql_nothing(_seeded_db: str) -> None:
+    result = _run_hook("what would they do about it?", _seeded_db)
+    assert (result.returncode, result.stdout) == (0, "")
+    assert "failed" not in result.stderr
 
 
 def test_auto_recall_no_match_silent_exit(_seeded_db: str) -> None:

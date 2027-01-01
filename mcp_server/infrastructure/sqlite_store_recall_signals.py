@@ -20,6 +20,11 @@ from collections.abc import Iterable
 from typing import Any
 
 from mcp_server.infrastructure.embedding_engine import current_embedding_mode
+from mcp_server.infrastructure.sqlite_scope_clause import (
+    RecallFilters,
+    eligible_ids,
+    recall_conditions,
+)
 from mcp_server.infrastructure.sqlite_store_search import SqliteSearchMixin
 from mcp_server.infrastructure.sqlite_store_recall_groups import PendingGroup
 from mcp_server.shared.tie_groups import ranked_credits
@@ -27,6 +32,9 @@ from mcp_server.shared.tie_groups import ranked_credits
 # source: sqlite-vec v0.1.9, sqlite-vec.c: `#define SQLITE_VEC_VEC0_K_MAX 4096`,
 # checked in vec0Filter_knn ("k value in knn query too large").
 VEC0_K_MAX = 4096
+# source: sqlite-vec.c v0.1.9, vec0BestIndex takes "rowid IN (...)" of a KNN through
+# sqlite3_vtab_in, which SQLite has since 3.38.0 (https://sqlite.org/c3ref/vtab_in.html).
+VEC0_FILTERS_IDS = sqlite3.sqlite_version_info >= (3, 38, 0)
 
 # Fusion order of the signals: scores add up in this order (ADR-1109).
 VEC, HEAT, RECENCY = 0, 2, 3  # FTS = 1 (sqlite_store_search.py)
@@ -59,7 +67,12 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
     """Vector, heat and recency signals of the SQLite recall fusion."""
 
     def _signal_vector(
-        self, query_embedding: bytes | None, weight: float, k: int, pool: int
+        self,
+        query_embedding: bytes | None,
+        weight: float,
+        k: int,
+        pool: int,
+        filters: RecallFilters,
     ) -> Credits:
         """Rank-fuse the vector pool. A failure raises: dropping the vector
         signal silently would change every ranking without a trace.
@@ -70,14 +83,17 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
         vec = self._bytes_to_vector(query_embedding)
         if vec is None:
             return []
-        rows = self._vec_pool_with_ties(vec.tobytes(), pool)
+        rows = self._vec_pool_with_ties(vec.tobytes(), pool, filters)
         # source: ADR-0616
         keep = self._vec_rows_in_query_space([r["rowid"] for r in rows])
         ranked = [(r["rowid"], r["distance"]) for r in rows if r["rowid"] in keep]
         return ranked_credits(ranked, weight, k)
 
-    def _vec_pool_with_ties(self, query: bytes, pool: int) -> list[Any]:
-        """The ``pool`` nearest rows plus every row at the pool's last distance.
+    def _vec_pool_with_ties(
+        self, query: bytes, pool: int, filters: RecallFilters
+    ) -> list[Any]:
+        """Of the rows that the recall may return (ADR-1151), the ``pool`` nearest
+        plus every row at the pool's last distance.
 
         postcondition: rows in distance order. The vec0 KNN serves k up to
         ``VEC0_K_MAX`` (8.5 ms at 40,000 rows against 345 ms for a scalar
@@ -88,37 +104,49 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
         source: ADR-1109"""
         k = pool + 1
         if k > VEC0_K_MAX:
-            rows = self._vec_scalar(query, f"ORDER BY distance LIMIT {k}", ())
+            rows = self._vec_scalar(query, f"ORDER BY distance LIMIT {k}", (), filters)
         else:
-            rows = self._vec_knn(query, k)
+            rows = self._vec_knn(query, k, filters)
         if len(rows) <= pool or rows[pool]["distance"] != rows[pool - 1]["distance"]:
             return rows[:pool]
         boundary = rows[pool - 1]["distance"]
         while len(rows) == k and rows[-1]["distance"] == boundary and k < VEC0_K_MAX:
             k = min(2 * k, VEC0_K_MAX)
-            rows = self._vec_knn(query, k)
+            rows = self._vec_knn(query, k, filters)
         if len(rows) == k and rows[-1]["distance"] == boundary:
             head = [r for r in rows if r["distance"] < boundary]
             tied = self._vec_scalar(
-                query, "WHERE distance = ? ORDER BY rowid", (boundary,)
+                query, "WHERE distance = ? ORDER BY rowid", (boundary,), filters
             )
             return head + tied
         return [r for r in rows if r["distance"] <= boundary]
 
-    def _vec_knn(self, query: bytes, k: int) -> list[Any]:
-        """source: ADR-1109"""
+    def _vec_knn(self, query: bytes, k: int, filters: RecallFilters) -> list[Any]:
+        """The ``k`` nearest rows; by the scalar distance where the KNN cannot take
+        the eligible ids (``VEC0_FILTERS_IDS``).
+
+        source: ADR-1109
+        source: ADR-1151"""
+        if not VEC0_FILTERS_IDS:
+            return self._vec_scalar(query, f"ORDER BY distance LIMIT {k}", (), filters)
+        ids, values = eligible_ids(filters)
         return self._conn.execute(
-            "SELECT rowid, distance FROM memories_vec "
-            "WHERE embedding MATCH ? ORDER BY distance LIMIT ?",
-            (query, k),
+            f"""SELECT rowid, distance FROM memories_vec
+            WHERE embedding MATCH ? AND k = ? AND rowid IN ({ids})
+            ORDER BY distance""",  # noqa: S608 — ids is in-code literals; values are bound parameters (docs/ASSURANCE-CASE.md §5)
+            (query, k, *values),
         ).fetchall()
 
-    def _vec_scalar(self, query: bytes, tail: str, params: tuple) -> list[Any]:
+    def _vec_scalar(
+        self, query: bytes, tail: str, params: tuple, filters: RecallFilters
+    ) -> list[Any]:
         """source: ADR-1109"""
+        ids, values = eligible_ids(filters)
         return self._conn.execute(
             "SELECT rowid, distance FROM (SELECT rowid, "  # noqa: S608 — tail is an in-code literal; values are bound parameters (docs/ASSURANCE-CASE.md §5)
-            f"vec_distance_l2(embedding, ?) AS distance FROM memories_vec) {tail}",
-            (query, *params),
+            f"vec_distance_l2(embedding, ?) AS distance FROM memories_vec "
+            f"WHERE rowid IN ({ids})) {tail}",
+            (query, *values, *params),
         ).fetchall()
 
     def _vec_rows_in_query_space(self, rowids: list[int]) -> set[int]:
@@ -152,7 +180,7 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
         column: str,
         order: str,
         fusion: tuple[float, int, int],
-        filters: tuple[float, str | None, str | None],
+        filters: RecallFilters,
     ) -> tuple[Credits, PendingGroup | None]:
         """Rank-fuse one stored column (``fusion`` = weight, k, pool). A
         boundary group past the pool comes back as a ``PendingGroup``, counted
@@ -162,7 +190,7 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
         weight, k, pool = fusion
         if weight <= 0:
             return [], None
-        conds, params = self._build_filter(*filters)
+        conds, params = recall_conditions(filters)
         select = f"FROM current_memories WHERE {' AND '.join(conds)}"  # noqa: S608 — column, order and conditions are in-code literals; values are bound parameters (docs/ASSURANCE-CASE.md §5)
         rows = self._conn.execute(
             f"SELECT id, {column} AS score {select} ORDER BY {order} LIMIT ?",
@@ -183,7 +211,7 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
         column: str,
         cut: tuple[Any, int],
         fusion: tuple[float, int, int],
-        filters: tuple[float, str | None, str | None],
+        filters: RecallFilters,
     ) -> PendingGroup:
         """The group of rows at ``column = boundary`` under the recall filters
         (``cut`` = boundary, rows ranked ahead of it).
@@ -191,7 +219,7 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
         source: ADR-1109"""
         boundary, head_len = cut
         weight, k, _ = fusion
-        m_conds, params = self._build_filter(*filters, alias="m.")
+        m_conds, params = recall_conditions(filters, "m.")
         where = " AND ".join(
             [f"m.{column} = ?", "m.superseded_by_id IS NULL", *m_conds]
         )
@@ -199,22 +227,3 @@ class SqliteRecallSignalsMixin(SqliteSearchMixin):
         return PendingGroup(
             signal, where, (boundary, *params), index, column, head_len, weight, k
         )
-
-    @staticmethod
-    def _build_filter(
-        min_heat: float,
-        domain: str | None,
-        directory: str | None,
-        alias: str = "",
-    ) -> tuple[list[str], list[Any]]:
-        """source: ADR-0616"""
-        a = alias
-        conds = [f"{a}heat_base >= ?", f"NOT {a}is_stale"]
-        params: list[Any] = [min_heat]
-        if domain:
-            conds.append(f"({a}domain = ? OR {a}is_global = 1)")
-            params.append(domain)
-        if directory:
-            conds.append(f"({a}directory_context = ? OR {a}is_global = 1)")
-            params.append(directory)
-        return conds, params

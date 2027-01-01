@@ -3930,11 +3930,6 @@
     {
       "file": "mcp_server/hooks/auto_recall.py",
       "kind": "method-size",
-      "detail": "_recall_memories"
-    },
-    {
-      "file": "mcp_server/hooks/auto_recall.py",
-      "kind": "method-size",
       "detail": "process_event"
     },
     {
