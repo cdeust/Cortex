@@ -10,6 +10,7 @@ source: ADR-0973"""
 from __future__ import annotations
 
 import json
+import runpy
 import sys
 import time
 from pathlib import Path
@@ -18,6 +19,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from mcp_server.hooks import preemptive_context as hook
+from mcp_server.infrastructure import file_memory_priming, memory_store
 from tests_py.hooks.stdin_support import utf8_stdin
 
 # An event path must be absolute on the running platform: ``/a.py`` has no
@@ -221,3 +223,19 @@ def test_main_forwards_a_valid_event(monkeypatch):
     with patch.object(hook, "process_event") as processed:
         hook.main()
     processed.assert_called_once_with(event)
+
+
+@pytest.mark.parametrize("error", [None, RuntimeError("storage is down")])
+def test_the_process_closes_the_store_it_opened(tmp_path, monkeypatch, error):
+    """ADR-1150: an open pool kept the process alive past its limit of 5 s."""
+    store, primed = MagicMock(), MagicMock(return_value=1, side_effect=error)
+    event = {"tool_name": "Read", "tool_input": {"file_path": str(tmp_path / "a.py")}}
+    memory_store.reset_shared_store()
+    monkeypatch.setenv("CORTEX_CLAUDE_DIR", str(tmp_path))
+    monkeypatch.setattr(memory_store, "_construct_store", lambda *_a, **_k: store)
+    monkeypatch.setattr(file_memory_priming, "prime_file_memories", primed)
+    monkeypatch.setattr(sys, "stdin", utf8_stdin(json.dumps(event)))
+    monkeypatch.delitem(sys.modules, hook.__name__)
+    runpy.run_module(hook.__name__, run_name="__main__")
+    assert primed.call_args.args[0] is store
+    store.close.assert_called_once_with()

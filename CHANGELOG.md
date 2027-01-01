@@ -296,6 +296,11 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The hook that runs after Read, Edit and Write (`preemptive_context`) closes its store
+  before it exits. On PostgreSQL its open pool was collected while Python shut down and
+  waited up to 5 s per thread, so Claude Code could cancel, at its limit of 5 s, a hook
+  whose work was done. Measured on the installed release 4.24.0: 4 of 9 runs late
+  before, 0 of 49 after (ADR-1150). No memory was lost by it.
 - Dependabot keeps Docker's Python 3.14 patch and digest updates but does not
   propose Python 3.15 or newer until the locked native wheels support it.
   The Dockerfiles and wheel compatibility checks are unchanged (PRs #1034,
