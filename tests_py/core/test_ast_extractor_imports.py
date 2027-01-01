@@ -262,6 +262,17 @@ class TestRustImports:
         assert _imports("rust", source, extract_rust_imports) == [
             ("pub(crate) crate::a::b", False)
         ]
+        assert _imports("rust", b"#[cfg(a)]\nuse a::b;\n", extract_rust_imports) == [
+            ("a::b", False)
+        ]
+
+    def test_bytes_that_are_not_utf_8_are_replaced(self) -> None:
+        from mcp_server.core.ast_extractors_extra import extract_rust_imports
+
+        source = b"use a::{b, /* \xff */ c};\n"
+        assert _imports("rust", source, extract_rust_imports) == [
+            ("a::{b, /* \ufffd */ c}", False)
+        ]
 
 
 class TestEmptyAndUnparseable:
