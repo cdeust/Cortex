@@ -10,7 +10,7 @@ title: SQLite recall filters before it cuts its lists
 
 ## Status
 
-proposed. Amends ADR-1109, which left this difference between the stores as it was. No pull request is open for it: that is the owner's decision.
+proposed. Amends ADR-1109, which left this difference between the stores as it was. Its pull request was opened as a draft at the owner's request (2027-01-01).
 
 ## Context
 
