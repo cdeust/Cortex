@@ -73,6 +73,7 @@ from mcp_server.handlers._tool_meta import (
 )
 from mcp_server.infrastructure.config import WIKI_ROOT
 from mcp_server.infrastructure.mcp_client_pool import close_all
+from mcp_server.infrastructure.memory_store import reset_shared_store
 from mcp_server.infrastructure.otel_exporter import build_otel_exporter
 from mcp_server.infrastructure.upstream_availability import (
     codebase_upstream_available,
@@ -168,6 +169,11 @@ mcp_prompts.register_prompts(mcp, merged_schemas())
 
 
 def _shutdown(sig=None, frame=None) -> None:
+    if sig is not None:
+        # source: ADR-1158 — Claude Code sends SIGTERM 0.1 s after SIGINT: the second
+        # signal must not cut the closing that the first one began
+        signal.signal(signal.SIGINT, signal.SIG_IGN)
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
     close_all()
     sys.exit(0)
 
@@ -179,7 +185,21 @@ def main() -> None:
     harden_at_startup()
     # source: ADR-0093
 
-    anyio.run(mcp.run_stdio_async)
+    signalled = False
+    try:
+        anyio.run(mcp.run_stdio_async)
+    except SystemExit as stop:
+        if stop.code:
+            raise
+        signalled = True
+    finally:
+        # source: ADR-1158 — a pool left open is collected while Python exits, and
+        # then waits up to 5 s for each of its threads
+        reset_shared_store()
+    if signalled:
+        # source: ADR-1158 — the host still holds stdin open. Python would wait for
+        # the thread that reads it, and nothing can stop that thread.
+        os._exit(0)
 
 
 if __name__ == "__main__":

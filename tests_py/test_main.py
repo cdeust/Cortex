@@ -80,6 +80,28 @@ class TestMain:
     def test_main_is_callable(self):
         assert callable(main)
 
+    @pytest.mark.parametrize(
+        ("end", "left"),
+        [(None, []), (SystemExit(0), [0]), (SystemExit(3), []), (OSError("x"), [])],
+        ids=["eof", "signal", "exit-3", "error"],
+    )
+    def test_main_closes_the_store_however_the_server_ends(self, end, left):
+        order = []
+        with (
+            patch("mcp_server.__main__.signal.signal"),
+            patch("mcp_server.__main__.harden_at_startup"),
+            patch("mcp_server.__main__.anyio.run", side_effect=end),
+            patch("mcp_server.__main__.reset_shared_store", lambda: order.append("s")),
+            patch("mcp_server.__main__.os._exit", order.append),
+        ):
+            if end is None or left:
+                main()
+            else:
+                with pytest.raises(type(end)) as caught:
+                    main()
+                assert caught.value is end
+        assert order == ["s", *left]
+
     def test_main_registers_signal_handlers_and_runs(self):
         # main() drives stdio via mcp.run_stdio_async directly now (was
         # mcp_server.infrastructure.stdio_transport.run_stdio_drained, a
@@ -168,12 +190,22 @@ class TestShutdown:
         mock_close.assert_called_once()
         assert exc_info.value.code == 0
 
-    def test_shutdown_with_signal_args(self):
+    def test_a_second_signal_does_not_cut_the_closing(self):
+        # source: ADR-1158 -- Claude Code sends SIGTERM 0.1 s after SIGINT
+        order = []
         with (
-            patch("mcp_server.__main__.close_all"),
-            pytest.raises(SystemExit),
+            patch("mcp_server.__main__.signal.signal") as handle,
+            patch("mcp_server.__main__.close_all", lambda: order.append("closed")),
+            pytest.raises(SystemExit) as exc_info,
         ):
-            _shutdown(sig=signal.SIGTERM, frame=None)
+            handle.side_effect = lambda *args: order.append(args)
+            _shutdown(sig=signal.SIGINT, frame=None)
+        assert order == [
+            (signal.SIGINT, signal.SIG_IGN),
+            (signal.SIGTERM, signal.SIG_IGN),
+            "closed",
+        ]
+        assert exc_info.value.code == 0
 
     def test_shutdown_exits_with_zero(self):
         with (

@@ -3791,6 +3791,10 @@
     "ADR-1157": {
       "mirror": "ADR-1157-a-write-is-merged-only-into-a-memory-of-its-own-place-and-origin.md",
       "path": "adr/cortex/1157-a-write-is-merged-only-into-a-memory-of-its-own-place-and-origin.md"
+    },
+    "ADR-1158": {
+      "mirror": "ADR-1158-the-server-closes-its-store-and-leaves-when-the-host-stops-it.md",
+      "path": "adr/cortex/1158-the-server-closes-its-store-and-leaves-when-the-host-stops-it.md"
     }
   },
   "project": "cortex",

@@ -309,6 +309,10 @@ adheres to [Semantic Versioning](https://semver.org/).
   tags of both (ADR-1157). On PostgreSQL a write of one project could be merged into a
   memory of another, and lost its tags.
 
+- The server leaves as soon as its host stops it (ADR-1158). With PostgreSQL it took
+  about 20 s once a tool had been called, and after a single stop signal it never left
+  while its input stayed open.
+
 - A file that a memory cites and that has gone is always named by `recall` and the prompt
   hook, on every page of a long memory, for the files a merged write added too, and never
   as another file of the same name (ADR-1156). `scripts/memory_staleness_revalidate.py`
