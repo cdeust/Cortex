@@ -92,6 +92,12 @@ def test_the_root_is_the_asked_one_then_the_write_one(base_dir, recorded, expect
     assert roots == [expected]
 
 
+def test_no_root_known_gives_the_look_an_empty_one():
+    roots = []
+    file_statuses(_TEXT, ["src/a.py"], {}, lambda _path, root: roots.append(root))
+    assert roots == [""]
+
+
 def test_with_status_sorts_and_keeps_only_the_wanted():
     statuses = {"b": GONE, "a": GONE, "c": SAME, "d": ABSENT}
     assert with_status(statuses, GONE) == ["a", "b"]
@@ -102,6 +108,8 @@ def test_the_reader_is_told_what_changed_and_what_went_and_nothing_else():
     now = {"a.py": _THERE, "b.py": Seen(True, "d2"), "c.py": _MISSING, "d.py": None}
     recorded = {path: CitedFile("/repo", _THERE) for path in now}
     text = "a.py b.py c.py d.py"
-    found = changed_since(text, recorded, lambda path, _root: now[path])
+    found = changed_since(
+        text, recorded, lambda path, root: now[path] if root == "/repo" else None
+    )
     assert found == {"changed": ["b.py"], "gone": ["c.py"]}
     assert changed_since(text, {"a.py": recorded["a.py"]}, lambda *_: _THERE) == {}

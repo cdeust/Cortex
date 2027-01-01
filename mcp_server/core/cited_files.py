@@ -40,18 +40,16 @@ _REMOVAL_RE = re.compile(
 )
 
 
-# A file name such as remove_user.py speaks of no removal.
-_PATH_WORD_RE = re.compile(r"\S*/\S*")
-
-
 def tells_removal(content: str, path: str) -> bool:
     """True when a sentence citing ``path`` speaks of a removal or a move.
 
     ``path`` is written with "/", whatever the content uses."""
-    return any(
-        path in sentence and _REMOVAL_RE.search(_PATH_WORD_RE.sub(" ", sentence))
-        for sentence in _SENTENCE_END_RE.split(content.replace("\\", "/"))
-    )
+    for sentence in _SENTENCE_END_RE.split(content.replace("\\", "/")):
+        # a file name such as docs/remove_user.md speaks of no removal
+        words = " ".join(word for word in sentence.split() if "/" not in word)
+        if path in sentence and _REMOVAL_RE.search(words):
+            return True
+    return False
 
 
 def _status(content: str, path: str, past: Seen | None, now: Seen | None) -> str:
