@@ -65,7 +65,7 @@ What an agent is shown, measured on the past only (`benchmarks/history/replay.py
 - 146 repairs older than the cut were replayed, each with only what came before it. When the file is opened, the first rule showed the cause of none. The new one shows it for 5 of 79 where it was chosen, then for 2 of 67 [0.8, 10.2 %] on the rest, in 36 facts. Two against none is within chance.
 - Only 16 of the 146 repairs have an earlier fact that states their cause. No ranking can go above that.
 
-The coding tasks, first results on this repository (`benchmarks/history/agents/`; runs in `benchmarks/results/history/`). A small model, 15 tasks from after the cut stated as a short ticket, 2 runs per arm, the endpoint fixed before the first run. Cortex was not installed for these runs: no plugin, no memory database, no `recall`. The arm "this memory" is the hook of this decision alone, run from the source tree. It says nothing about Cortex as its users run it:
+The coding tasks, first results on this repository, before Cortex was installed (`benchmarks/history/agents/`; runs in `benchmarks/results/history/`). A small model, 15 tasks from after the cut stated as a short ticket, 2 runs per arm, the endpoint fixed before the first run. Cortex was not installed for these runs: no plugin, no memory database, no `recall`. The arm "this memory" is the hook of this decision alone, run from the source tree. It says nothing about Cortex as its users run it:
 
 | arm | tests of the fix pass | solved broadly | runs shown a fact |
 |---|---|---|---|
@@ -78,7 +78,22 @@ The coding tasks, first results on this repository (`benchmarks/history/agents/`
 - Against no memory: 0.000 [-0.133, +0.133] on the tests, +0.133 [-0.033, +0.333] broadly. Most of the broad difference is the linter: without it, 8 against 7.
 - No fact shown changed the code in any of the 55 runs of this arm (30 short, 25 with the longer first statement). One reader found 1 fact of 13 to the point, 4 near it, 8 beside it.
 - Of the 44 patches that pass the tests of the fix, 21 are not solved broadly: 20 break a gate of the repository (size bounds, format, linter), 8 of those also break an older test, and 1 breaks only an older test. The memory held no fact on the size bounds and two on the linter.
-- The installed Cortex after `seed_project`, which the owner asked for as an arm, was not compared: without its embedding model, which this machine cannot download, its recall would have been judged unfairly.
+- The installed Cortex was not one of these arms. It was compared afterwards, below.
+
+The installed Cortex (2027-01-01; PROTOCOL.md, points 19 and 20; runs in `benchmarks/results/history/2026-12-31-installed-cortex.csv`). The release 4.24.0, installed as a plugin, managed PostgreSQL, embedding model and reranker loaded, store filled by `seed_project` with the tree at the cut (28 memories). Same 15 tasks, same small model, 2 runs each:
+
+| arm | tests of the fix pass | solved broadly |
+|---|---|---|
+| no memory | 11 of 30 | 3 of 30 |
+| `git log` and tickets | 12 of 30 | 8 of 30 |
+| the same, plus the installed Cortex | 10 of 30 | 8 of 30 |
+
+- **Installed Cortex against `git log`, the primary comparison: 0.000 [-0.133, +0.133]. A null result.** Only a difference near 0.19 would have been seen. On the tests alone: -0.067 [-0.167, 0.000].
+- Against no memory: +0.167 [0.000, +0.367] broadly, but this arm also has `git log`, and `git log` alone gives the same +0.167. Without the linter: +0.033 [-0.067, +0.133].
+- Two runs of the first repeat ended in a technical failure and count as not solved; other work of this session was running beside them. That repeat was played again with nothing else running: 7 of 30 broadly, -0.033 [-0.133, +0.067] against `git log`. Null as well; the disturbance hid no gain.
+- Why: the memory was silent. In the 45 runs the agent called no tool of Cortex. In the 30 of the comparison, after the start of the session Cortex showed something once. ADR-1149 has the cause for the prompt hook: it asks for every word of the prompt.
+- To see a gain of 4 points 8 times in 10 takes about 300 tasks with 4 runs per arm, from the interval arXiv 2609.23570 reports for 111 tasks and 4 runs. More runs of this version are not worth their cost: a memory that does not speak cannot help.
+- Not tested: a store filled by every tool (`codebase_analyze`, `ingest_codebase`, imported conversations). None of them reads the history of git. arXiv 2609.23570 measured memories that were filled, and 11 pairs of 12 did not beat no memory.
 
 **Result for the decision:** the hook stays undeclared, and no gain in coding tasks may be claimed for this memory. The final comparison on the frozen repositories is not started on this version: it would spend the runs to confirm an absence.
 
