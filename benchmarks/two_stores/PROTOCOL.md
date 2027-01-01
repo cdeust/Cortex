@@ -49,6 +49,14 @@ the same heat, so that only the word search is measured. "Before" is main at `7a
   (ADR-1151). The correction has no number to choose. The same rule judges it, at both
   sizes, on the same 150 questions. This is a second look at them, and it is reported as
   one: the first answer stays in the table.
+- Added 2027-01-01, before any measure of it: the closeness of a memory counts the words
+  that the store itself finds in it (ADR-1155), no longer the whole words of its text. The
+  floor stays 0.5 if, on the 50 questions kept apart, right memories shown minus prompts of
+  another project where something is shown is not lower than with the version before, on
+  each store; otherwise the floor of 0.4, 0.45, 0.5, 0.55, 0.6 with the best sum of that
+  difference over the two stores is taken. Then B and C are asked again of the 150 questions,
+  a further look at them. The version is proposed only if the lower bound of B, after minus
+  before, is above -0.05 on each store, and D holds. C is reported in every case.
 
 ## Limits known before the results
 
