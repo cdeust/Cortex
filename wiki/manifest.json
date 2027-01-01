@@ -3760,6 +3760,10 @@
       "mirror": "ADR-1149-one-content-word-is-enough-on-both-stores.md",
       "path": "adr/cortex/1149-one-content-word-is-enough-on-both-stores.md"
     },
+    "ADR-1150": {
+      "mirror": "ADR-1150-the-file-priming-hook-closes-its-store-before-it-exits.md",
+      "path": "adr/cortex/1150-the-file-priming-hook-closes-its-store-before-it-exits.md"
+    },
     "ADR-9852": {
       "mirror": "ADR-9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md",
       "path": "adr/cortex/9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md"

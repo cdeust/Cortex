@@ -201,4 +201,9 @@ if __name__ == "__main__":
     from mcp_server.hooks.wiring import wire_composition_root  # noqa: PLC0415 — source: issue #560
 
     wire_composition_root()
-    main()
+    from mcp_server.hooks._store_lifecycle import (  # noqa: PLC0415 — same order as the other hooks
+        close_shared_store_on_exit,
+    )
+
+    with close_shared_store_on_exit():  # source: ADR-1150
+        main()
