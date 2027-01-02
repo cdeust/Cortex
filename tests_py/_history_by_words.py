@@ -6,6 +6,7 @@ meaning of a passage bring their own model: ``_history_repo.use_engine``."""
 from __future__ import annotations
 
 import sys
+from collections.abc import Iterator
 
 import pytest
 
@@ -18,7 +19,11 @@ class _NoModel:
 
 
 @pytest.fixture(autouse=True)
-def _history_by_words(monkeypatch: pytest.MonkeyPatch) -> None:
+def _history_by_words() -> Iterator[None]:
+    """Its own patch, not ``monkeypatch``: asked for by every test, that one would be
+    undone last, after the store a test had patched is closed."""
     module = sys.modules.get("mcp_server.handlers.history_search")
-    if module is not None:
-        monkeypatch.setattr(module, "get_embedding_engine", _NoModel)
+    with pytest.MonkeyPatch.context() as patch:
+        if module is not None:
+            patch.setattr(module, "get_embedding_engine", _NoModel)
+        yield
