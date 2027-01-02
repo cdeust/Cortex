@@ -115,6 +115,14 @@ async def test_every_page_of_a_memory_tells_what_changed(repo):
 
 
 @pytest.mark.asyncio
+async def test_a_fetch_of_no_memory_answers_in_the_same_shape(repo):
+    memory = await _write(_TTL, repo)
+    answer = await recall.handler({"memory_id": memory + 1})
+    assert (answer["memories"], answer["count"]) == ([], 0)
+    assert answer["intent"] == "general"
+
+
+@pytest.mark.asyncio
 async def test_a_merge_records_the_files_it_adds_and_keeps_the_older_state(
     repo, monkeypatch
 ):
