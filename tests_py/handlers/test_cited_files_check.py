@@ -108,6 +108,7 @@ async def test_every_page_of_a_memory_tells_what_changed(repo):
     memory = await _write(_TTL + " More of the story." * 20, repo)
     (repo / "config" / "settings.py").write_text("TTL = 9999\n")
     answer = await recall.handler({"memory_id": memory, "content_offset": 100})
+    assert (answer["count"], answer["intent"]) == (1, "general")
     page = answer["memories"][0]
     assert "settings" not in page["content"]
     assert page["cited_files"] == {"changed": ["config/settings.py"]}
