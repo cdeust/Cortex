@@ -67,7 +67,7 @@ class Archive:
             return {}, _NO_VECTORS
         found: dict[int, str] = {}
         for row in closest(self.vectors, asked, _NEAR):
-            extract = " ".join(self.texts[row].split(" ")[:_EXTRACT_WORDS])
+            extract = " ".join(self.texts[row].split()[:_EXTRACT_WORDS])
             found.setdefault(self.owner[row], extract)
         return found, "searched"
 
@@ -78,7 +78,7 @@ class Archive:
             return []
         owner = np.array(self.owner)
         near = (self.vectors[owner == number] @ self.vectors.T).max(axis=0)
-        ranked = dict.fromkeys(owner[np.argsort(-near, kind="stable")].tolist())
+        ranked = dict.fromkeys(owner[np.lexsort([-near])].tolist())
         return [other for other in ranked if other != number]
 
 

@@ -39,6 +39,13 @@ def test_what_is_written_is_read_back_in_order(tmp_path):
     assert manifest["rev"] == _MANIFEST["rev"]
 
 
+def test_the_words_are_written_as_they_are_read(tmp_path):
+    """The redaction gate reads the file: an escaped letter would hide a word."""
+    _write(tmp_path, "one", 1)
+    (facts,) = tmp_path.glob("facts-*.jsonl")
+    assert "“naïve”" in facts.read_text("utf-8")
+
+
 def test_the_same_reading_gives_the_same_bytes(tmp_path):
     _write(tmp_path / "a", "one")
     _write(tmp_path / "b", "two")

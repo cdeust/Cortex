@@ -52,9 +52,10 @@ _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z`\"'“(\d])")
 def _without_comments(text: str) -> str:
     """Comments on lines of their own go; one inside a sentence leaves a sign."""
     parts, at = [], 0
-    while (start := text.find(_OPEN, at)) >= 0:
+    for _ in range(text.count(_OPEN)):
+        start = text.find(_OPEN, at)
         close = text.find(_CLOSE, start + len(_OPEN))
-        if close < 0:
+        if min(start, close) < 0:
             break
         parts.append(text[at:start])
         at = close + len(_CLOSE)

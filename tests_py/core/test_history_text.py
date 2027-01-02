@@ -117,6 +117,9 @@ def test_a_long_run_without_a_space_is_cleaned_at_once(text):
         ("Adds `<!-- prettier-ignore -->`.", "Adds `[…]`."),
         ("- [ ] tested <!-- how? -->\nend", "- [ ] tested […]\nend"),
         ("<!-- a --> x <!-- b -->", "[…] x […]"),
+        ("x --> a <!-- b --> c", "x --> a […] c"),
+        ("a <!-- <!-- b --> c --> d", "a […] c --> d"),
+        ("a <!-- b --> c <!-- d", "a […] c <!-- d"),
     ],
 )
 def test_a_hidden_comment_is_dropped_and_one_inside_a_sentence_leaves_a_sign(

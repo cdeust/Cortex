@@ -960,6 +960,134 @@
       "kind": "equivalent-by-construction",
       "rationale": "json reads ensure_ascii only as a truth value (CPython 3.12 Lib/json: `if self.ensure_ascii` in JSONEncoder.encode and iterencode, and `ensure_ascii and` in dumps), so None and False select the same encoder and give the same text. The variant that differs, ensure_ascii=True, is killed by test_the_stored_text_is_readable_and_the_same_on_every_machine in tests_py/core/test_history_model.py.",
       "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_write_vectors__mutmut_14",
+      "removed": "store.execute(\"CREATE TABLE IF NOT EXISTS vector(digest PRIMARY KEY, value)\")",
+      "added": "store.execute(\"create table if not exists vector(digest primary key, value)\")",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and finds an unquoted table or column whatever its case. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): PRAGMA table_info and index_list describe the same columns and the same unique index for the statement as written, in lower case and in upper case, but for the case of the names, which every other statement here matches either way; a second run of it changes nothing. The file is private to this module, which never reads a column by its name. What the table keeps is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_write_vectors__mutmut_15",
+      "removed": "store.execute(\"CREATE TABLE IF NOT EXISTS vector(digest PRIMARY KEY, value)\")",
+      "added": "store.execute(\"CREATE TABLE IF NOT EXISTS VECTOR(DIGEST PRIMARY KEY, VALUE)\")",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and finds an unquoted table or column whatever its case. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): PRAGMA table_info and index_list describe the same columns and the same unique index for the statement as written, in lower case and in upper case, but for the case of the names, which every other statement here matches either way; a second run of it changes nothing. The file is private to this module, which never reads a column by its name. What the table keeps is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_write_vectors__mutmut_20",
+      "removed": "held = {row[0] for row in store.execute(\"SELECT digest FROM vector\")}",
+      "added": "held = {row[0] for row in store.execute(\"select digest from vector\")}",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_write_vectors__mutmut_21",
+      "removed": "held = {row[0] for row in store.execute(\"SELECT digest FROM vector\")}",
+      "added": "held = {row[0] for row in store.execute(\"SELECT DIGEST FROM VECTOR\")}",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_write_vectors__mutmut_29",
+      "removed": "store.executemany(\"DELETE FROM vector WHERE digest = ?\", stale)",
+      "added": "store.executemany(\"delete from vector where digest = ?\", stale)",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_write_vectors__mutmut_30",
+      "removed": "store.executemany(\"DELETE FROM vector WHERE digest = ?\", stale)",
+      "added": "store.executemany(\"DELETE FROM VECTOR WHERE DIGEST = ?\", stale)",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_write_vectors__mutmut_57",
+      "removed": "store.executemany(\"INSERT INTO vector VALUES (?, ?)\", rows)",
+      "added": "store.executemany(\"insert into vector values (?, ?)\", rows)",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_write_vectors__mutmut_58",
+      "removed": "store.executemany(\"INSERT INTO vector VALUES (?, ?)\", rows)",
+      "added": "store.executemany(\"INSERT INTO VECTOR VALUES (?, ?)\", rows)",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_read_vectors__mutmut_11",
+      "removed": "held = dict(store.execute(\"SELECT digest, value FROM vector\"))",
+      "added": "held = dict(store.execute(\"select digest, value from vector\"))",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_vectors.x_read_vectors__mutmut_12",
+      "removed": "held = dict(store.execute(\"SELECT digest, value FROM vector\"))",
+      "added": "held = dict(store.execute(\"SELECT DIGEST, VALUE FROM VECTOR\"))",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_vectors.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_index.xǁPassageIndexǁ__init____mutmut_15",
+      "removed": "\"INSERT INTO passage VALUES (?, ?, ?, ?)\",",
+      "added": "\"insert into passage values (?, ?, ?, ?)\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_index.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_index.xǁPassageIndexǁ__init____mutmut_16",
+      "removed": "\"INSERT INTO passage VALUES (?, ?, ?, ?)\",",
+      "added": "\"INSERT INTO PASSAGE VALUES (?, ?, ?, ?)\",",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQLite matches SQL keywords without regard to case (https://sqlite.org/lang_keywords.html) and the names of this table are not quoted. Measured 2027-01-02 on SQLite 3.53.1 (Python sqlite3): EXPLAIN gives the same program, instruction by instruction, for the statement as written, in lower case and in upper case. The rows are read by position, never by column name. What the statement does is pinned by tests_py/infrastructure/test_history_index.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_index.xǁPassageIndexǁ__init____mutmut_3",
+      "removed": "self._db = sqlite_connect(\":memory:\", check_same_thread=False)",
+      "added": "self._db = sqlite_connect(\":memory:\", check_same_thread=None)",
+      "kind": "equivalent-by-construction",
+      "rationale": "sqlite3.connect takes check_same_thread as a truth value, and None is false like False (https://docs.python.org/3/library/stdtypes.html#truth-value-testing). Measured 2027-01-02: a connection opened with either answers on another thread. The two variants that leave the check on are killed by test_an_index_answers_on_another_thread_than_the_one_that_built_it in tests_py/infrastructure/test_history_index.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_archive_file.x__render__mutmut_9",
+      "removed": "json.dumps(head, ensure_ascii=False),",
+      "added": "json.dumps(head, ensure_ascii=None),",
+      "kind": "equivalent-by-construction",
+      "rationale": "json.dumps reads ensure_ascii for its truth only: JSONEncoder chooses the writer with `if self.ensure_ascii` (CPython 3.12, Lib/json/encoder.py, encode and iterencode), and None is false like False. The variants that leave it true are killed by test_an_event_is_written_once_and_as_it_is_read in tests_py/infrastructure/test_history_archive_file.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.handlers.search_history.xǁ_Readerǁ_check__mutmut_6",
+      "removed": "said = HistoryFact(DECISION, event.title, quote, event.source, event.date)",
+      "added": "said = HistoryFact(DECISION, event.title, quote, event.source, None)",
+      "kind": "equivalent-by-construction",
+      "rationale": "The fact is made for one call of HistoryChecker.check and goes nowhere else. The checker reads its source, quote, why, paths and anchors, and its answer is a status and a detail built from them: neither mcp_server/core/history_checker.py nor mcp_server/core/history_check.py reads the date of a fact, and HistoryFact does not validate it. The date shown to the reader is the event's. What the other arguments carry is pinned by tests_py/handlers/test_search_history_answer.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.core.history_checker.xǁHistoryCheckerǁ_removed__mutmut_3",
+      "removed": "kind, _, sha = fact.source.partition(\":\")",
+      "added": "kind, _, sha = fact.source.rpartition(\":\")",
+      "kind": "equivalent-by-construction",
+      "rationale": "The two differ only on a source with two colons or none. With kind `commit`, what follows the first colon must then be a commit reachable from HEAD, or _event answers None and the result is the empty set; a hash holds no colon. Without one, partition gives an empty hash, which is no commit either, and rpartition an empty kind: the empty set again. With another kind both give a kind that is not `commit`, and the empty set. What a commit removed is pinned by tests_py/core/test_history_checker.py.",
+      "issue": "#1146"
     }
   ]
 }
