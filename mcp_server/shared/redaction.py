@@ -149,8 +149,8 @@ _RE_BEARER_TOKEN = re.compile(r"\bbearer\s+([A-Za-z0-9\-_\.+/=]{8,})", re.IGNORE
 
 
 _RE_KV_SECRET = re.compile(
-    r"(?i)\b(password|token|api[_\-]?key|secret[_\-]?key?|private[_\-]?key)"
-    r"\s*[:=]\s*"
+    r"(?i)(\b(?:password|token|api[_\-]?key|secret[_\-]?key?|private[_\-]?key)"
+    r"\s*[:=]\s*)"
     # source: ADR-1110 — a value the gitleaks pass already replaced is kept
     r"(['\"]?)(?!\[REDACTED)([^\s'\"]{4,})\2",
 )
@@ -244,9 +244,10 @@ def redact_shapes(text: str) -> str:
     # 3. Bearer / Authorization tokens — keep the "bearer" word, mask value.
     text = _RE_BEARER_TOKEN.sub(lambda m: f"bearer {_REDACTED}", text)
 
-    # 4. key=value secret assignments — keep key name, mask value.
-    #    Group 1: key name; group 2: optional quote char; group 3: value.
-    text = _RE_KV_SECRET.sub(lambda m: f"{m.group(1)}={_REDACTED}", text)
+    # 4. key=value secret assignments — mask the value, keep every other character:
+    #    a quote of the text stays its words around the mask (ADR-1148).
+    #    Group 1: key name and separator; group 2: optional quote char; group 3: value.
+    text = _RE_KV_SECRET.sub(rf"\1\2{_REDACTED}\2", text)
 
     # 5. Embedded URL passwords: find URL-shaped substrings and redact each.
     return _redact_embedded_urls(text)

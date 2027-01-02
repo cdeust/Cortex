@@ -25,11 +25,21 @@ _TRAILER = re.compile(
     r"change-id|reviewed-on|git-svn-id)[ \t*]*:.*(?:\n[ \t]+\S.*)*$",
     re.IGNORECASE | re.MULTILINE,
 )
-# `lodash@4.17.21` is a version, not an address; `root@10.0.0.1` is one.
+# `lodash@4.17.21` and `xsdk@xsdk-0.2.0` are versions; `root@10.0.0.1` is an address.
+# source: RFC 3696, section 2 -- the last part of a host name is not a number
 _EMAIL = re.compile(
-    r"<?(?<![\w.%+'-])[\w.%+'-]+@(?!v?\d+\.\d+(?:\.\d+)?(?!\.?\d))[\w-]+\.[\w.-]*\w>?"
+    r"<?(?<![\w.%+'-])[\w.%+'-]+@(?!v?\d+\.\d+(?:\.\d+)?(?!\.?\d))"
+    r"(?:(?:[\w-]+\.)+[^\W\d_](?:[\w-]*\w)?|\d+(?:\.\d+){3}(?!\.?\d))>?"
 )
-_HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
+# What stands for the words taken out of a sentence: a reader must see that some are
+# missing.
+# source: ADR-1148 -- of 103,416 quotes, 21 had lost words or a separator unsaid
+_OMITTED = "[…]"
+_OPEN, _CLOSE = "<!--", "-->"
+# Holds the place of a comment until its line is known; git refuses it in a message.
+_HIDDEN = "\0"
+_HIDDEN_LINE = re.compile(r"^(?=[ \t\0]*$)[ \t]*\0[ \t\0]*", re.MULTILINE)
+_HIDDEN_RUN = re.compile(r"\0(?:\s*\0)*")
 _FENCE = re.compile(r"^\s*(```|~~~).*?^\s*\1\s*$", re.DOTALL | re.MULTILINE)
 _BULLET = re.compile(r"^\s*(?:[-*+•]|\d+[.)])\s+")
 _HEADING = re.compile(r"^\s*#{1,6}\s+")
@@ -38,11 +48,25 @@ _HEADING = re.compile(r"^\s*#{1,6}\s+")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+(?=[A-Z`\"'“(\d])")
 
 
+def _without_comments(text: str) -> str:
+    """Comments on lines of their own go; one inside a sentence leaves a sign."""
+    parts, at = [], 0
+    while (start := text.find(_OPEN, at)) >= 0:
+        close = text.find(_CLOSE, start + len(_OPEN))
+        if close < 0:
+            break
+        parts.append(text[at:start])
+        at = close + len(_CLOSE)
+    text = _HIDDEN.join([*parts, text[at:]])
+    return _HIDDEN_RUN.sub(_OMITTED, _HIDDEN_LINE.sub("", text))
+
+
 def clean_text(text: str) -> str:
-    """Drop people trailers, e-mail addresses and HTML comments."""
-    text = _HTML_COMMENT.sub("", (text or "").replace("\r\n", "\n"))
+    """Drop people trailers and HTML comments; "[…]" stands for an e-mail address, or
+    for a comment inside a sentence."""
+    text = _without_comments((text or "").replace("\r\n", "\n").replace(_HIDDEN, ""))
     text = _TRAILER.sub("", text)
-    return _EMAIL.sub("", text).strip()
+    return _EMAIL.sub(_OMITTED, text).strip()
 
 
 def cleaned(text: str) -> str:

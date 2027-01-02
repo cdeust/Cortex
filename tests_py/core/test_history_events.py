@@ -60,7 +60,7 @@ def test_a_ticket_is_its_labels_its_text_and_its_comments_in_that_order():
     )
     body = "Labels: bug, ui\n\nIt stops.\n\n\nSeen twice.\n\nFixed."
     assert ticket_event(ticket) == HistoryEvent(
-        ISSUE, "12", _DATE, "Upload lost, says", body
+        ISSUE, "12", _DATE, "Upload lost, says […]", body
     )
 
 

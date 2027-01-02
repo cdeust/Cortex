@@ -205,7 +205,7 @@ not exist." The registered tools are listed in `docs/mcp-tools.md`.
 
 *History of a repository (ADR-1148):*
 - `history_model.py` — `HistoryEvent`, `HistoryFact` (decision, pitfall, reason) and its stored text form; a quote must be in its source word for word
-- `history_text.py` — Cleaning (people trailers, e-mail addresses, HTML comments) and sentence cutting
+- `history_text.py` — Cleaning (people trailers, e-mail addresses, HTML comments; `[…]` where a sentence loses words) and sentence cutting
 - `history_events.py` — Commit, ticket or document → cleaned, redacted event; the same function reads and re-checks
 - `history_extract.py` — Facts by rule, without a model; a reason the source does not give stays unknown
 - `history_distill.py` — The contract with an agent that reads the events: batches, prompt, and refusal of an answer that is not in its event

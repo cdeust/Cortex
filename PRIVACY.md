@@ -73,10 +73,11 @@ To build and retrieve memory, Cortex reads and processes:
 
   Who wrote a commit, a ticket or a comment is not kept. Trailer lines that name
   people or sessions (`Co-Authored-By:`, `Signed-off-by:`, `Reviewed-by:` and
-  similar), e-mail addresses and HTML comments are removed from the texts, and
-  comments written by bots are left out. The redaction gate below removes
-  credentials. Names and `@mentions` written inside a sentence stay, and the
-  lines of code are kept as they are, apart from that gate.
+  similar) and HTML comments are removed from the texts; `[…]` stands for an e-mail
+  address or for such a comment inside a sentence. What bots wrote is left out. The redaction
+  gate below replaces credentials by `[REDACTED]`. Names and `@mentions` written
+  inside a sentence stay, and the lines of code are kept as they are, apart from
+  that gate.
 
 Cortex does **not** ask for, collect, or process passwords, payment data, or
 credentials. Credentials that reach Cortex anyway (a token in a tool output, a

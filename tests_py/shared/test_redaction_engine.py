@@ -91,6 +91,21 @@ def test_cortex_local_shapes_still_apply():
     assert "Hunter2Hunter2" not in redact_text("password=" + "Hunter2Hunter2")
 
 
+@pytest.mark.parametrize(
+    ("before", "after"),
+    [
+        ("password: ", ""),
+        ("Token = ", " now"),
+        ('api_key="', '"'),
+        ("secret_key:'", "'"),
+    ],
+)
+def test_only_the_value_of_an_assignment_is_masked(before, after):
+    kept = redact_text(f"{before}Hunter2Hunter2{after}")
+    assert kept == f"{before}[REDACTED]{after}"
+    assert redact_text(str(kept)) == kept
+
+
 def test_vendored_rule_file_is_the_pinned_upstream_file():
     provenance = json.loads((VENDOR / "PROVENANCE.json").read_text())
     digest = hashlib.sha256((VENDOR / "gitleaks.toml").read_bytes()).hexdigest()
