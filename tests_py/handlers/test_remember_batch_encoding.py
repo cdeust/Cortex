@@ -128,8 +128,9 @@ class MergeVectorReuse(unittest.TestCase):
         for vector in (blob((1, 2, 3)), np.asarray([1, 2, 3], dtype=np.float32)):
             with self.subTest(type=type(vector).__name__):
                 store, engine = Mock(), Mock()
+                candidate = {"id": 1, "content": "raw content"}
                 helpers._do_merge(
-                    {"content": "raw content"}, 1, content, vector, 0.5, store, engine
+                    candidate, {"content": content}, vector, 0.5, store, engine
                 )
                 stored = store.update_memory_compression.call_args.args[2]
                 self.assertIs(stored, vector)
@@ -140,8 +141,9 @@ class MergeVectorReuse(unittest.TestCase):
             with self.subTest(existing=existing, incoming=incoming):
                 store, engine = Mock(), Mock()
                 merged = helpers.curation.merge_contents(existing, incoming)
+                candidate = {"id": 1, "content": existing}
                 helpers._do_merge(
-                    {"content": existing}, 1, incoming, b"raw", 0.5, store, engine
+                    candidate, {"content": incoming}, b"raw", 0.5, store, engine
                 )
                 engine.encode.assert_called_once_with(merged)
                 self.assertIs(
@@ -151,8 +153,14 @@ class MergeVectorReuse(unittest.TestCase):
 
     def test_unchanged_candidate_does_not_reuse_an_older_vector(self):
         store, engine = Mock(), Mock()
-        candidate = {"content": "old and new", "embedding": b"older-model-vector"}
-        helpers._do_merge(candidate, 1, "new", b"incoming-vector", 0.5, store, engine)
+        candidate = {
+            "id": 1,
+            "content": "old and new",
+            "embedding": b"older-model-vector",
+        }
+        helpers._do_merge(
+            candidate, {"content": "new"}, b"incoming-vector", 0.5, store, engine
+        )
         engine.encode.assert_called_once_with("old and new")
         self.assertIs(
             store.update_memory_compression.call_args.args[2],

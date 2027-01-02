@@ -413,11 +413,11 @@ class _CurationFakeStore:
         self._cand = cand
         self.merged = False
 
-    def search_vectors(self, _embedding, top_k=3, min_heat=0.0):
-        return [(self._cand["id"], 0.05)]
+    def find_close_memories(self, _record, _embedding, _top_k):
+        return [self._cand]
 
-    def get_memories_by_ids(self, ids):
-        return {self._cand["id"]: self._cand} if self._cand["id"] in ids else {}
+    def update_memory_tags(self, *_a, **_k):
+        pass
 
     def update_memory_compression(self, *_a, **_k):
         self.merged = True
@@ -426,8 +426,8 @@ class _CurationFakeStore:
         pass
 
 
-class TestTryCurationSupersede:
-    """Phase 2 write-path: contradiction routes merge → supersede."""
+class TestTryCurationContradiction:
+    """Two close texts that seem to disagree are linked, not merged (ADR-1159)."""
 
     def _run(self, new_content: str, existing_content: str):
         from mcp_server.handlers.remember_helpers import try_curation
@@ -435,25 +435,24 @@ class TestTryCurationSupersede:
         cand = {"id": 42, "content": existing_content, "embedding": [0.1]}
         store = _CurationFakeStore(cand)
         action, mid = try_curation(
-            content=new_content,
+            record={"content": new_content},
             embedding=[0.1],
             force=False,
             store=store,
             emb_engine=_CurationFakeEngine(),
-            tags=[],
             heat=0.5,
         )
         return action, mid, store
 
-    def test_contradiction_supersedes_instead_of_merging(self):
+    def test_contradiction_links_instead_of_merging(self):
         # New content carries a negation the existing one lacks → contradiction.
         action, mid, store = self._run(
             new_content="we no longer use postgres for the memory store",
             existing_content="we use postgres for the memory store",
         )
-        assert action == "supersede"
+        assert action == "link"
         assert mid == 42
-        assert store.merged is False, "supersede must NOT destroy the old row"
+        assert store.merged is False, "the older text must stay as it was"
 
     def test_near_duplicate_without_contradiction_still_merges(self):
         action, mid, store = self._run(

@@ -50,7 +50,7 @@ The figures of ADR-1153 do not move: its measure compares trees of git and uses 
 
 Consequence of point 2: a memory that announced a removal ("we delete config/settings.py next week") now says that the file is gone. It is true, and the memory is still not hidden.
 
-Limits: if the whole first folder of a path is gone (`docs/` itself), a file of the same name at the root can still be taken for it. A memory merged before this version has no state for the files the merge added.
+Limits: if the whole first folder of a path is gone (`docs/` itself), a file of the same name at the root can still be taken for it. So can it for a short path whose first folder was never at the root (`adr/README.md` for `docs/adr/README.md`). A memory merged before this version has no state for the files the merge added.
 
 Tests: `tests_py/scripts/test_memory_staleness_revalidate_script.py`, `tests_py/core/test_cited_files.py`, `tests_py/infrastructure/test_cited_files_store.py`, `tests_py/handlers/test_cited_files_check.py`.
 

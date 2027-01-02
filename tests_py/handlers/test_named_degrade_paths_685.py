@@ -23,10 +23,10 @@ def _reset_failures():
 def test_dedup_search_failure_is_not_permission_to_create():
     store = MagicMock()
     error = RuntimeError("dedup index unavailable")
-    store.search_vectors.side_effect = error
+    store.find_close_memories.side_effect = error
 
     with pytest.raises(RuntimeError, match="dedup index unavailable") as caught:
-        try_curation("memory", [1.0], False, store, MagicMock(), [], 1.0)
+        try_curation({"content": "memory"}, [1.0], False, store, MagicMock(), 1.0)
 
     assert caught.value is error
     assert silent_failure.status() == {}
@@ -34,12 +34,9 @@ def test_dedup_search_failure_is_not_permission_to_create():
 
 def test_dedup_merge_failure_is_not_permission_to_create(monkeypatch):
     store = MagicMock()
-    store.search_vectors.return_value = [(1, 0.0)]
-    candidate = {"content": "memory", "embedding": [1.0]}
-    monkeypatch.setattr(
-        "mcp_server.handlers.remember_helpers.MemoryRows.read",
-        lambda *_args: MagicMock(get_memory=lambda _mid: candidate),
-    )
+    store.find_close_memories.return_value = [
+        {"id": 1, "content": "memory", "embedding": [1.0]}
+    ]
     monkeypatch.setattr(
         "mcp_server.handlers.remember_helpers.curation.decide_curation_action",
         lambda *_args: "merge",
@@ -52,7 +49,7 @@ def test_dedup_merge_failure_is_not_permission_to_create(monkeypatch):
     store.update_memory_compression.side_effect = error
 
     with pytest.raises(RuntimeError, match="merge write failed") as caught:
-        try_curation("memory", [1.0], False, store, MagicMock(), [], 1.0)
+        try_curation({"content": "memory"}, [1.0], False, store, MagicMock(), 1.0)
 
     assert caught.value is error
     assert silent_failure.status() == {}

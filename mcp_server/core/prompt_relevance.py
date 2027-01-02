@@ -20,9 +20,9 @@ from collections.abc import Mapping, Sequence
 
 from mcp_server.shared.lexical_query import words_held
 
-# source: ADR-1149 -- chosen on 50 questions kept apart from the results: from 0.4 to
-# 0.5, the right memory is shown for 36 instead of 40, and another project shows
-# something for 9 instead of 14
+# source: ADR-1149 -- chosen on 50 questions kept apart from the results, then kept when
+# the formula changed: the right memory is shown for 37, and another project shows
+# something for 11
 _FLOOR = 0.5
 # source: ADR-1149 -- one shared word is a coincidence, unless the prompt has only one
 _MIN_SHARED = 2

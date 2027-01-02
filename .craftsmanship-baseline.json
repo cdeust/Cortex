@@ -5078,11 +5078,6 @@
       "detail": "exceeds 300-line cap"
     },
     {
-      "file": "tests_py/handlers/test_remember_dedup_failure_685.py",
-      "kind": "method-size",
-      "detail": "test_second_vector_search_failure_stops_remember_before_insert"
-    },
-    {
       "file": "tests_py/handlers/test_remember_link_provenance.py",
       "kind": "method-size",
       "detail": "TestInsertAndPostProcessLinkAction.test_link_row_carries_derived_src_tag"

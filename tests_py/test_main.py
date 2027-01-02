@@ -9,6 +9,7 @@ from mcp.server.mcpserver import MCPServer
 
 from mcp_server.__main__ import (
     main,
+    _serve,
     _shutdown,
     mcp,
     register_all,
@@ -80,28 +81,55 @@ class TestMain:
     def test_main_is_callable(self):
         assert callable(main)
 
+    @pytest.mark.parametrize("end", [None, SystemExit(0), OSError("x")])
+    def test_main_closes_the_store_however_the_server_ends(self, end):
+        order = []
+        with (
+            patch("mcp_server.__main__.signal.signal"),
+            patch("mcp_server.__main__.harden_at_startup"),
+            patch("mcp_server.__main__.anyio.run", side_effect=end),
+            patch("mcp_server.__main__.reset_shared_store", lambda: order.append("s")),
+        ):
+            if end is None:
+                main()
+            else:
+                with pytest.raises(type(end)) as caught:
+                    main()
+                assert caught.value is end
+        assert order == ["s"]
+
+    @pytest.mark.parametrize(
+        ("signalled", "left"), [(True, ["clients", "store", 0]), (False, [])]
+    )
+    def test_a_stop_by_signal_closes_everything_then_leaves(self, signalled, left):
+        """source: ADR-1158 -- at the end of the input, `main` closes the store."""
+        order, asked = [], []
+
+        async def ends(serve):
+            asked.append(serve)
+            return signalled
+
+        with (
+            patch("mcp_server.__main__.signal_ends", ends),
+            patch("mcp_server.__main__.close_all", lambda: order.append("clients")),
+            patch(
+                "mcp_server.__main__.reset_shared_store", lambda: order.append("store")
+            ),
+            patch("mcp_server.__main__.os._exit", order.append),
+        ):
+            asyncio.run(_serve())
+        # The SDK-native driver, not a Cortex-side wrapper.
+        assert (order, asked) == (left, [mcp.run_stdio_async])
+
     def test_main_registers_signal_handlers_and_runs(self):
-        # main() drives stdio via mcp.run_stdio_async directly now (was
-        # mcp_server.infrastructure.stdio_transport.run_stdio_drained, a
-        # workaround for a FastMCP-only defect that mcp 2.0.0's own
-        # dispatcher no longer has -- see __main__.py's main() docstring
-        # comment for the empirical verification). anyio.run is what
-        # main() calls; assert THAT call, with the SDK-native driver.
         with (
             patch("mcp_server.__main__.signal.signal") as mock_signal,
             patch("mcp_server.__main__.anyio.run") as mock_anyio_run,
         ):
             main()
-
-            # Should register SIGTERM and SIGINT handlers
-            calls = mock_signal.call_args_list
-            sig_nums = [c[0][0] for c in calls]
-            assert signal.SIGTERM in sig_nums
-            assert signal.SIGINT in sig_nums
-
-            # Should drive stdio via the SDK's own run_stdio_async, not a
-            # Cortex-side wrapper.
-            mock_anyio_run.assert_called_once_with(mcp.run_stdio_async)
+        handlers = [call.args for call in mock_signal.call_args_list]
+        assert handlers == [(signal.SIGINT, _shutdown), (signal.SIGTERM, _shutdown)]
+        mock_anyio_run.assert_called_once_with(_serve)
 
     def test_standalone_baseline_is_57_tools(self):
         """With no upstream available, exactly the 57 standalone tools register.
@@ -164,13 +192,6 @@ class TestShutdown:
             _shutdown()
         mock_close.assert_called_once()
         assert exc_info.value.code == 0
-
-    def test_shutdown_with_signal_args(self):
-        with (
-            patch("mcp_server.__main__.close_all"),
-            pytest.raises(SystemExit),
-        ):
-            _shutdown(sig=signal.SIGTERM, frame=None)
 
     def test_shutdown_exits_with_zero(self):
         with (

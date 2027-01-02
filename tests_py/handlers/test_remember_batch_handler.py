@@ -98,6 +98,7 @@ class RememberBatchCalls(unittest.TestCase):
         # ObservedNeighbors replaces sims/vec_hits; the store is now at index 13.
         self.assertEqual(old.insert.call_args.args[:13], new.insert.call_args.args[:13])
         self.assertEqual(old.store.searches, new.store.searches)
+        self.assertEqual(new.store.searches[-1][1], {"content": CONTENT, "top_k": 3})
         self.assertEqual(old.engine.encode.call_count, 7)
         self.assertEqual(
             new.engine.encode.call_args_list, old.engine.encode.call_args_list

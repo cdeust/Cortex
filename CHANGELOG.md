@@ -303,15 +303,31 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- On SQLite, a write very close to a memory is merged into it, and a close one is linked,
+  as on PostgreSQL: until now every write was a memory of its own. On both stores the
+  older memory must be of the same project and the same origin, and a merge keeps the
+  tags of both (ADR-1162). On PostgreSQL a write of one project could be merged into a
+  memory of another, and lost its tags.
+
+- Two close notes that seem to disagree are linked and `recall` shows both (ADR-1159).
+  Until now one word such as "not" in only one of them hid the older note.
+  `supersedes_id` still replaces a memory when the caller asks for it.
+
+- The server leaves as soon as its host stops it (ADR-1158). With PostgreSQL it took
+  about 20 s once a tool had been called, and after a single stop signal it never left
+  while its input stayed open.
+
 - A file that a memory cites and that has gone is always named by `recall` and the prompt
-  hook, on every page of a long memory, for the files a merged write added too, and never
-  as another file of the same name (ADR-1156). `scripts/memory_staleness_revalidate.py`
+  hook, on every page of a long memory and for the files a merged write added too. It is
+  no longer taken for a file of the same name elsewhere in the project, except when the
+  project has no folder of that first name (ADR-1156). `scripts/memory_staleness_revalidate.py`
   runs again. The heat floor of deliberate memories reads 3,000 of them in 0.4 s instead
   of 3.6 s on PostgreSQL.
 
 - The prompt hook sees the parts of an identifier when it decides whether a memory is
-  close to the prompt, on both stores (ADR-1155): "what does the payment amount accept?"
-  found "normalizePaymentAmount rejects negative values" and showed nothing. On SQLite,
+  close to the prompt (ADR-1155): on SQLite, "what does the payment amount accept?" found
+  "normalizePaymentAmount rejects negative values" and showed nothing. On PostgreSQL the
+  search itself does not hold those parts, so that example stays silent there. On SQLite,
   cold memories and those of a benchmark no longer take the places of the 50 candidates.
 
 - A memory is checked against the files it was written about (ADR-1153). `remember`

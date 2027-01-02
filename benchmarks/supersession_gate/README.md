@@ -35,6 +35,11 @@ Use `Cortex/.venv/bin/python3` (provides numpy); plain `python3` lacks it.
 
 ## PASS criteria (exit 0 = PASS, 1 = deviation)
 
+Since ADR-1159 (2027-01-01) the write path no longer supersedes on
+`detect_contradictions`: it links the two memories and both stay visible. An
+"edge" below is a pair that would be linked instead of merged. The guards
+still measure how often the detector fires.
+
 - **session / chunk guards**: `full_gate == 0`. Any edge forming is a regression
   in the supersede gate (`mcp_server/handlers/remember_helpers.py:344-360`) or
   its thresholds — re-open the investigation before trusting the gate.

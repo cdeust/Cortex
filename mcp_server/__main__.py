@@ -73,12 +73,14 @@ from mcp_server.handlers._tool_meta import (
 )
 from mcp_server.infrastructure.config import WIKI_ROOT
 from mcp_server.infrastructure.mcp_client_pool import close_all
+from mcp_server.infrastructure.memory_store import reset_shared_store
 from mcp_server.infrastructure.otel_exporter import build_otel_exporter
 from mcp_server.infrastructure.upstream_availability import (
     codebase_upstream_available,
     prd_upstream_available,
 )
 from mcp_server.infrastructure.wiki_schema_reader import load_registry
+from mcp_server.server.stop_signals import STOP_SIGNALS, signal_ends
 from mcp_server.shared.private_paths import harden_at_startup
 
 # source: ADR-0093
@@ -172,14 +174,29 @@ def _shutdown(sig=None, frame=None) -> None:
     sys.exit(0)
 
 
+async def _serve() -> None:
+    """Serve over stdio; after a stop by signal, close and leave from here."""
+    if await signal_ends(mcp.run_stdio_async):
+        close_all()
+        reset_shared_store()
+        # source: ADR-1158 — the host still holds stdin open. To end the loop, or
+        # Python, is to wait for the thread that reads it, and nothing can stop it.
+        os._exit(0)
+
+
 def main() -> None:
-    signal.signal(signal.SIGTERM, _shutdown)
-    signal.signal(signal.SIGINT, _shutdown)
+    for number in STOP_SIGNALS:  # until the loop runs, which has its own handlers
+        signal.signal(number, _shutdown)
     # source: ADR-1112 — existing installs become owner-only before serving
     harden_at_startup()
     # source: ADR-0093
 
-    anyio.run(mcp.run_stdio_async)
+    try:
+        anyio.run(_serve)
+    finally:
+        # source: ADR-1158 — a pool left open is collected while Python exits, and
+        # then waits up to 5 s for each of its threads
+        reset_shared_store()
 
 
 if __name__ == "__main__":
