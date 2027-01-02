@@ -37,6 +37,7 @@ def chance(
 ) -> tuple[float, float]:
     """The same scores for a list drawn at random, on average."""
     rng = random.Random(SEED)
+    size = min(size, len(files))
     drawn = [score(set(rng.sample(files, size)), bugs) for _ in range(DRAWS)]
     touched, broke = (sum(column) / DRAWS for column in zip(*drawn, strict=True))
     return round(touched, 3), round(broke, 3)
@@ -53,6 +54,8 @@ def measure(root: Path, before: str, until: str) -> dict:
     known = frozenset(source)
     later = [e for e in events if before <= e.date < until and is_fix(e)]
     bugs = [touched for e in later if (touched := known.intersection(e.paths))]
+    if not bugs or not listed:
+        raise ValueError(f"{len(bugs)} hidden repairs, {len(listed)} files announced")
     changes = Counter(p for event in past for p in event.paths if p in known)
     changed = sorted(changes, key=lambda p: (-changes[p], p))
     return {

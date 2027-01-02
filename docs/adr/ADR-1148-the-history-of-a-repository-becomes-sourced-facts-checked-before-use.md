@@ -12,7 +12,7 @@ title: The history of a repository becomes sourced facts, checked before use
 
 ## Status
 
-accepted. New module; nothing it touches changes behaviour. ADR-0231 (provenance grading) stands: this adds a check of the content behind a reference.
+accepted. New module. It changes one rule outside itself: the redaction gate (ADR-1110) writes `password: [REDACTED]` where it wrote `password=[REDACTED]`, so that only the value is masked; what it finds is the same. ADR-0231 (provenance grading) stands: this adds a check of the content behind a reference.
 
 ## Context
 
@@ -26,11 +26,11 @@ Three papers fixed the design before any code. None compares a memory with plain
 
 ## Decision
 
-1. **A fact is one of three kinds** (`decision`, `pitfall`, `reason`) and carries the exact words it rests on (`quote`) and, when the author wrote one, the exact words of its reason (`why`). Words that are not in the source refuse the fact, whoever wrote it. A reason nobody wrote is "reason unknown".
+1. **A fact is one of three kinds** (`decision`, `pitfall`, `reason`) and carries the exact words it rests on (`quote`) and, when the author wrote one, the exact words of its reason (`why`). Words that are not in the source refuse the fact, whoever wrote it. A reason nobody wrote is "reason unknown". What the cleaning takes out of a sentence leaves a sign: `[…]` for an e-mail address or a hidden comment, `[REDACTED]` for the value of a credential; every other character stays.
 2. **Two readers.** Rules (no model) read every event. An agent, `scripts/history_distill.py`, reads better and is optional: it runs on the user's own `claude` command, before any recall, and its facts pass the same refusal. An event an agent read speaks through that agent only.
 3. **The check runs at each recall**, on the working tree: the source opens, a source commit is still reachable from HEAD, a document still says it in the working tree, the quoted words are in it, no later commit reverted it, a file it is about exists, a line it wrote is still there. `holds` and `source_only` are shown. `changed` (the line it wrote was rewritten) is shown with the words "may be outdated", because such a fact is still true four times in five (measured below). `dropped` (the document no longer says it), `gone`, `superseded` and `broken` are withheld and counted. A fact whose own commit removed the files it is about is not `gone`: it `holds` while they are absent, and comes with the warning once one of them is back.
 4. **Recall is deterministic and local**: TF-IDF closeness and file names, no model, no network. Under a closeness of 0.15, or with one shared word only, the answer is silence. A source gives one fact per answer. For a file that is opened the bound is 0.08, and words are weighed among all the facts of the ledger.
-5. **Facts live in their own files**, `methodology/history/<project>/`, not in the memory store: consolidation rewrites the text of a memory, and an ordinary recall would show a fact unchecked. Deleting the folder removes these facts and nothing else: the memories of Cortex and their database (SQLite or PostgreSQL) are not touched, and a ticket export, a facts file or the hook's state (`hook-cooldowns/history_context.json`) stay where they are (`PRIVACY.md`). A team shares the two files a ledger is built from, the agent's facts and the ticket export: `ingest_history` rebuilds the ledger from them on each workstation, without a model.
+5. **Facts live in their own files**, `methodology/history/<project>/`, not in the memory store: consolidation rewrites the text of a memory, and an ordinary recall would show a fact unchecked. A file whose content does not match the digest in its name is refused by name. Deleting the folder removes these facts and nothing else: the memories of Cortex and their database (SQLite or PostgreSQL) are not touched, and a ticket export, a facts file or the hook's state (`hook-cooldowns/history_context.json`) stay where they are (`PRIVACY.md`). A team shares the two files a ledger is built from, the agent's facts and the ticket export: `ingest_history` rebuilds the ledger from them on each workstation, without a model.
 6. **Two ways to an agent**: the tool `recall_history`, and the hook `history_context`, which adds the facts that apply to a prompt and those about a file the agent opens.
 7. **Nothing later than a given date is read** when `before` is set: commits, documents at that commit, tickets neither created nor updated later. This is what makes the measure below possible.
 8. **The measure** (`benchmarks/history/PROTOCOL.md`): the last six months of a repository are hidden; the memory is judged on the bugs and decisions it announced, on its false announcements, and on the coding tasks an agent solves with and without it. Cortex serves for tuning; the result comes from repositories frozen before the first run.
@@ -100,6 +100,32 @@ The installed Cortex (2027-01-01; PROTOCOL.md, points 19 and 20; runs in `benchm
 **Result for the decision:** the hook stays undeclared, and no gain in coding tasks may be claimed for this memory. The final comparison on the frozen repositories is not started on this version: it would spend the runs to confirm an absence.
 
 These numbers come from the repository used for tuning. They are not the result the protocol asks for.
+
+### Many repositories (2027-01-02)
+
+Question: does the list of files the memory says break most announce the repairs of the next six months, outside the repository used for tuning? The rule was written before any of these repositories was measured: cut at 2026-06-30, primary comparison against the 20 most changed files, paired by repository. The repositories are the 124 of `screened.json` that failed the screen and have 1,000 commits or more at the cut; the 8 that passed it stay unread. No model, no judge (`benchmarks/history/many.py`, rows in `benchmarks/results/history/2027-01-02-many-repositories.csv`), computed in 2 min 13 s on a computer with 8 cores, clones present.
+
+| files listed | memory | most changed | at random | memory minus most changed | memory minus random |
+|---|---|---|---|---|---|
+| 10 | 0.440 | 0.431 | 0.167 | +0.009 [-0.016, +0.035] | +0.273 [+0.227, +0.321] |
+| **20** | 0.547 | 0.570 | 0.275 | **-0.023 [-0.049, +0.001]** | +0.272 [+0.223, +0.320] |
+| 50 | 0.680 | 0.765 | 0.499 | -0.085 [-0.128, -0.047] | +0.180 [+0.119, +0.241] |
+
+Share of the hidden repairs that touch a listed file, mean over the 96 repositories that have one (2,477 repairs); the 95 % interval draws the repositories again.
+
+- **Against the most changed files, the primary comparison: -0.023 [-0.049, +0.001]; better in 24 repositories, worse in 25, equal in 47. No gain is shown**, and with 50 files the list does worse: a repository often has fewer than 50 repaired files, so that list is shorter. Counting the commits that touch a file announces as much as reading why it was repaired.
+- Against files at random, 20 files: +0.272 [+0.223, +0.320]. The list does say where the next repairs fall.
+- So the memory may be presented for what it says of a file (what broke, why, with its source), not as a better forecast of where the next fault is.
+- On the tree of today, of the 108,398 facts read at the cut: 36,079 hold, 31,548 rest on their source only, 1,595 are about a rewritten line, and 39,176 (36 %) are withheld: their file is gone, or they were reverted or dropped.
+
+### Citations (2027-01-02)
+
+The goal is that every citation is valid. The reader and the checker clean a source with the same code, so a fault of that code was invisible to both. `benchmarks/history/citations.py` shares none of it: it reads the source with git alone and looks for the words.
+
+- Modification. Before: 21 citations of 103,416 (120 repositories) were not the words of the source. Three causes: an e-mail address or a hidden comment removed from the middle of a sentence with no sign, a package version (`xsdk@xsdk-0.2.0`) taken for an address, and the redaction gate rewriting `password: …` as `password=[REDACTED]`. The sign, the rule for a version, and a gate that masks the value only correct them.
+- Reason. A reader who opens the source must find the words, or see that some are missing.
+- Result. **0 wrong of 108,398 citations, 124 repositories; 25 carry a sign.** Tickets are not in this count: git has none.
+- The same day, a ledger file cut at the end of a line was found to be read as a shorter ledger, without a word. Point 5 has the correction.
 
 The hook (`mcp_server/hooks/history_context.py`), seven runs each on this repository, 577 facts, four other processes at work: 0.09 s in the median without a ledger, 0.34 s for a prompt, 0.15 s for an opened file that has nothing to say; 0.37 s at most. It is written but not declared in the plugin: it would run on every prompt and every opened file of every user, and no measure says yet that it helps an agent. The comparison of agents decides.
 

@@ -136,6 +136,15 @@ def test_a_list_drawn_at_random_scores_what_chance_gives():
     assert announce_files.score({"0.py", "1.py"}, [{"0.py"}, {"9.py"}]) == (0.5, 0.5)
 
 
+def test_a_repository_smaller_than_the_list_is_drawn_whole():
+    assert announce_files.chance(["a", "b"], 20, [{"a"}]) == (1.0, 0.5)
+
+
+def test_a_measure_without_a_hidden_repair_says_so(repo):
+    with pytest.raises(ValueError, match="0 hidden repairs"):
+        announce_files.measure(repo.root, "2026-03-01", "9999")
+
+
 def test_the_events_judged_are_drawn_the_same_way_every_time():
     hidden = [(_event(str(n)), BUG, ()) for n in range(30)]
     shuffled = random.Random(3).sample(hidden, 30)

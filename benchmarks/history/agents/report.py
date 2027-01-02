@@ -193,17 +193,21 @@ def could_hide(pairs: Sequence[tuple[Row, Row]]) -> float | None:
     return 1 - _ALPHA ** (1 / len(_by_task(pairs)))
 
 
-def _cost(pairs: Sequence[tuple[Row, Row]]) -> list[Any]:
-    """Mean difference of the API-price estimates; the interval draws tasks."""
-    deltas: dict[str, list[float]] = defaultdict(list)
-    for treated, reference in pairs:
-        deltas[treated["task"]].append(treated["cost_usd"] - reference["cost_usd"])
-    values = [statistics.fmean(found) for found in deltas.values()]
+def interval(values: Sequence[float]) -> list[Any]:
+    """The mean, and its 95 % interval when the values are drawn again."""
     rng, tail = random.Random(SEED), int(_ALPHA / 2 * RESAMPLES)
     means = sorted(
         statistics.fmean(rng.choices(values, k=len(values))) for _ in range(RESAMPLES)
     )
     return [statistics.fmean(values), [means[tail], means[-1 - tail]]]
+
+
+def _cost(pairs: Sequence[tuple[Row, Row]]) -> list[Any]:
+    """Mean difference of the API-price estimates; the interval draws tasks."""
+    deltas: dict[str, list[float]] = defaultdict(list)
+    for treated, reference in pairs:
+        deltas[treated["task"]].append(treated["cost_usd"] - reference["cost_usd"])
+    return interval([statistics.fmean(found) for found in deltas.values()])
 
 
 def compare(rows: Sequence[Row], treated: str, reference: str) -> dict[str, Any]:
