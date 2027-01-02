@@ -88,10 +88,51 @@ async def test_a_memory_about_a_removal_stays_in_recall(repo):
 
 
 @pytest.mark.asyncio
-async def test_a_removal_the_memory_announced_is_not_told_as_a_loss(repo):
-    memory = await _write("We delete `config/settings.py` next week.", repo)
+@pytest.mark.parametrize(
+    "text",
+    [
+        "We delete `config/settings.py` next week.",
+        "We moved the limits into `config/settings.py`.",
+    ],
+)
+async def test_a_removal_word_keeps_the_memory_and_the_reader_is_told(repo, text):
+    """The word may speak of something else: silence would hide a real loss."""
+    memory = await _write(text, repo)
     (repo / "config" / "settings.py").unlink()
-    assert await _told(memory) is None
+    assert await _told(memory) == {"gone": ["config/settings.py"]}
+    assert (await _report(memory))["is_stale"] is False
+
+
+@pytest.mark.asyncio
+async def test_every_page_of_a_memory_tells_what_changed(repo):
+    memory = await _write(_TTL + " More of the story." * 20, repo)
+    (repo / "config" / "settings.py").write_text("TTL = 9999\n")
+    answer = await recall.handler({"memory_id": memory, "content_offset": 100})
+    assert (answer["count"], answer["intent"]) == (1, "general")
+    page = answer["memories"][0]
+    assert "settings" not in page["content"]
+    assert page["cited_files"] == {"changed": ["config/settings.py"]}
+
+
+@pytest.mark.asyncio
+async def test_a_merge_records_the_files_it_adds_and_keeps_the_older_state(
+    repo, monkeypatch
+):
+    memory = await _write(_TTL, repo)
+    store = get_shared_store()
+    before = cited_files_of(store, [memory])[memory]["config/settings.py"]
+    (repo / "config" / "settings.py").write_text("TTL = 9999\n")
+    (repo / "config" / "workers.py").write_text("SIZE = 10\n")
+    monkeypatch.setattr(remember, "try_curation", lambda *_: ("merge", memory))
+    added = "`config/workers.py` bounds the pool, as `config/settings.py` does the TTL."
+    silent_failure.reset()
+    answer = await remember.handler({"content": added, "directory": str(repo)})
+    assert answer["memory_id"] == memory
+    assert "remember_helpers.cited_files" not in silent_failure.status()
+    now = cited_files_of(store, [memory])[memory]
+    assert sorted(now) == ["config/settings.py", "config/workers.py"]
+    assert now["config/settings.py"] == before
+    assert now["config/workers.py"].seen.present
 
 
 @pytest.mark.asyncio

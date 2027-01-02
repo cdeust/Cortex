@@ -78,7 +78,7 @@ def main(argv=None) -> int:
     target = store if args.apply else _DryRunStore(store)
     counts = revalidate_staleness(
         target,
-        lambda page: all_statuses_today(page, store),
+        lambda page: all_statuses_today(page, store, base_dir=""),
         limit=args.limit,
         threshold=args.threshold,
     )

@@ -12,7 +12,7 @@ title: A memory is checked against the files it was written about
 
 ## Status
 
-proposed. Amends ADR-0265 (a path missing today made a memory stale), ADR-0231 (a path that exists made it `verified`) and ADR-0369 (the pass that looks again).
+proposed. Amends ADR-0265 (a path missing today made a memory stale), ADR-0231 (a path that exists made it `verified`) and ADR-0369 (the pass that looks again). Amended by ADR-1156: the reader is told of every file that went, and a path is looked for from its first segment that the project holds.
 
 ## Context
 

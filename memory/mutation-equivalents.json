@@ -856,6 +856,62 @@
       "kind": "equivalent-by-construction",
       "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
       "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.shared.lexical_query.x__as_indexed__mutmut_15",
+      "removed": "return \"\".join(f\" {token} \" for token in _FTS5_TOKEN.findall(bare))",
+      "added": "return \"XXXX\".join(f\" {token} \" for token in _FTS5_TOKEN.findall(bare))",
+      "kind": "equivalent-by-construction",
+      "rationale": "words_held is the only caller and passes both the text and each word through this function, so the separator stands between two tokens on both sides or on neither. Each token keeps its own spaces, and the added separator is in upper case where every token is in lower case, so it is never taken for a word.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_search.xǁSqliteSearchMixinǁsearch_fts__mutmut_8",
+      "removed": "\"SELECT memories_fts.rowid AS rowid, memories_fts.rank AS rank \"",
+      "added": "\"select memories_fts.rowid as rowid, memories_fts.rank as rank \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_search.xǁSqliteSearchMixinǁsearch_fts__mutmut_17",
+      "removed": "\"WHERE memories_fts MATCH ? AND NOT m.is_stale \"",
+      "added": "\"where memories_fts match ? and not m.is_stale \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_search.xǁSqliteSearchMixinǁsearch_fts__mutmut_18",
+      "removed": "\"WHERE memories_fts MATCH ? AND NOT m.is_stale \"",
+      "added": "\"WHERE MEMORIES_FTS MATCH ? AND NOT M.IS_STALE \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_search.xǁPgSearchMixinǁsearch_fts__mutmut_8",
+      "removed": "\"SELECT id, ts_rank_cd(content_tsv, \"",
+      "added": "\"select id, ts_rank_cd(content_tsv, \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_search.xǁPgSearchMixinǁsearch_fts__mutmut_9",
+      "removed": "\"SELECT id, ts_rank_cd(content_tsv, \"",
+      "added": "\"SELECT ID, TS_RANK_CD(CONTENT_TSV, \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_search.xǁPgSearchMixinǁsearch_fts__mutmut_17",
+      "removed": "\"WHERE content_tsv @@ plainto_tsquery('english', %s) AND NOT is_stale \"",
+      "added": "\"where content_tsv @@ plainto_tsquery('english', %s) and not is_stale \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
     }
   ]
 }

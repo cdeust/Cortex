@@ -303,6 +303,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A file that a memory cites and that has gone is always named by `recall` and the prompt
+  hook, on every page of a long memory, for the files a merged write added too, and never
+  as another file of the same name (ADR-1156). `scripts/memory_staleness_revalidate.py`
+  runs again. The heat floor of deliberate memories reads 3,000 of them in 0.4 s instead
+  of 3.6 s on PostgreSQL.
+
+- The prompt hook sees the parts of an identifier when it decides whether a memory is
+  close to the prompt, on both stores (ADR-1155): "what does the payment amount accept?"
+  found "normalizePaymentAmount rejects negative values" and showed nothing. On SQLite,
+  cold memories and those of a benchmark no longer take the places of the 50 candidates.
+
 - A memory is checked against the files it was written about (ADR-1153). `remember`
   records what each cited file was (table `memory_cited_files`, both stores). `recall`
   and the prompt hook name the files that changed or went since (`cited_files`).

@@ -62,9 +62,10 @@ def test_a_rare_word_weighs_as_bm25_says():
     assert _idf(0, 40) == _idf(1, 40) == pytest.approx(3.3081070)
 
 
-def test_words_are_compared_whole_and_without_case():
+def test_words_are_compared_as_the_search_of_sqlite_compares_them():
     held = {"freight": 1, "delivery": 1}
-    assert closest(held, 40, ["FREIGHT: Delivery"]) == [0]
+    for text in ("FREIGHT: Delivery", "freightDelivery", "freight_delivery.py"):
+        assert closest(held, 40, [text]) == [0]
     assert closest(held, 40, ["freighter deliveryman"]) == []
 
 

@@ -41,6 +41,7 @@ import os
 import re
 import sys
 from datetime import datetime, timezone
+from types import ModuleType
 from typing import Any
 
 from mcp_server.hooks.output_streams import use_utf8_output
@@ -56,17 +57,18 @@ from mcp_server.shared.injection_markers import (
 )
 from mcp_server.hooks._telemetry import observe_hook
 from mcp_server.shared.freshness import provenance_suffix
-from mcp_server.shared.lexical_query import content_words, fts5_any_word
+from mcp_server.shared.lexical_query import content_words
 from mcp_server.shared.database_url import named_database_url
 from mcp_server.shared.project_scope import project_ancestors, resolve_project_root
 from mcp_server.core.prompt_relevance import closest, words_to_search
-from mcp_server.infrastructure.pg_prompt_search import count_words, memories_holding
+from mcp_server.infrastructure import pg_prompt_search, sqlite_prompt_search
 
 _LOG_PREFIX = "[cortex-auto-recall]"
 # source: issues #703/#704 -- only shared resolution supplies a PostgreSQL URL.
 _DATABASE_URL = named_database_url(os.environ.get("DATABASE_URL"))
 _MAX_MEMORIES = 3
-# source: ADR-1149 -- the memories whose closeness to the prompt is computed; a choice
+# source: ADR-1155 -- the memories whose closeness to the prompt is computed; a choice,
+# and no measure of ours tells it from another
 _CANDIDATES = 50
 # source: ADR-0485
 _MAX_QUERY_CHARS = 200
@@ -142,35 +144,43 @@ def _asked_words(query: str) -> list[str]:
 
 
 def _recall_memories(conn, query: str, project_root: str | None = None) -> list[dict]:
-    """Fast FTS-based recall against PG. No embedding model needed.
+    """The memories that PostgreSQL finds close to the prompt; [] when it cannot say."""
+    try:
+        return _close_memories(pg_prompt_search, conn, query, project_root)
+    except Exception as exc:  # noqa: BLE001 — hook boundary — failure is logged to the hook log; the hook stays non-fatal
+        _log(f"FTS query failed: {exc}")
+        return []
 
-    Looks at the memories that hold one content word of the prompt and
-    keeps those close enough to it, as SQLite does (ADR-1149). Combined
-    with heat filter to surface important memories.
 
-    Each result keeps the memory ``id`` — the injection receipt (T2)
-    records exactly which memories entered the context. The project
-    predicate runs inside the query, before ORDER BY/LIMIT: pushed to the
-    output it would let foreign-project rows outrank and starve the
-    project's own rows out of the LIMIT window (issue #604 follow-up).
+def _close_memories(
+    store_search: ModuleType, conn, query: str, project_root: str | None
+) -> list[dict]:
+    """The memories close enough to the prompt, decisions first. No embedding model.
+
+    Reads the memories that hold one content word of the prompt and keeps those close
+    enough to it, by the same steps on both stores (ADR-1149). ``store_search``:
+    ``pg_prompt_search`` or ``sqlite_prompt_search``. Each result keeps the memory
+    ``id``: the injection receipt (T2) records which memories entered the context.
     """
     words, ancestors = _asked_words(query), project_ancestors(project_root)
     if not words:
         return []
-    try:
-        held, total = count_words(conn, words, ancestors)
-        searched = words_to_search(held)
-        if not searched:
-            return []
-        rows = memories_holding(conn, searched, ancestors, _MIN_HEAT, _CANDIDATES)
-    except Exception as exc:  # noqa: BLE001 — hook boundary — failure is logged to the hook log; the hook stays non-fatal
-        _log(f"FTS query failed: {exc}")
+    held, total = store_search.count_words(conn, words, ancestors)
+    searched = words_to_search(held)
+    if not searched:
         return []
-    return _closest_first([_pg_result_entry(r) for r in rows], held, total)
+    rows = store_search.memories_holding(
+        conn, searched, ancestors, _MIN_HEAT, _CANDIDATES
+    )
+    places = closest(held, total, [r["content"] for r in rows])
+    shown = [_result_entry(rows[place]) for place in places]
+    # source: ADR-0485
+    shown.sort(key=lambda m: not m["protected"])
+    return shown[:_MAX_MEMORIES]
 
 
-def _pg_result_entry(r: dict) -> dict:
-    """One candidate row of PostgreSQL, in the shape the injection is written from."""
+def _result_entry(r: dict) -> dict:
+    """One row of a store, in the shape the injection is written from."""
     return {
         "id": r["id"],
         "content": r["content"],
@@ -182,17 +192,6 @@ def _pg_result_entry(r: dict) -> dict:
         "source_attribution": r["source_attribution"],
         "is_stale": bool(r["is_stale"]),
     }
-
-
-def _closest_first(
-    candidates: list[dict], held: dict[str, int], total: int
-) -> list[dict]:
-    """The candidates close enough to the prompt, decisions first; [] is silence."""
-    places = closest(held, total, [m["content"] for m in candidates])
-    shown = [candidates[place] for place in places]
-    # source: ADR-0485
-    shown.sort(key=lambda m: not m["protected"])
-    return shown[:_MAX_MEMORIES]
 
 
 def _mark_changed(conn, memories: list[dict]) -> None:
@@ -216,55 +215,12 @@ def _backend_is_sqlite() -> bool:
         return False
 
 
-def _sqlite_result_entry(memory_id: int, m: dict, heat: float) -> dict:
-    """One ``_recall_memories_sqlite`` result row, in the PG-path shape."""
-    return {
-        "id": memory_id,
-        "content": m.get("content", ""),
-        "heat": heat,
-        "domain": m.get("domain", "") or "",
-        "agent": m.get("agent_context", "") or "",
-        "protected": bool(m.get("is_protected")),
-        "created_at": m.get("created_at"),
-        "source_attribution": m.get("source_attribution", ""),
-        "is_stale": bool(m.get("is_stale")),
-    }
-
-
 def _recall_memories_sqlite(
     store, query: str, project_root: str | None = None
 ) -> list[dict]:
-    """FTS-based recall through the SQLite store — no embedding load.
-
-    Mirror of the PG ``_recall_memories`` contract: FTS prefilter +
-    heat floor, protected-first ordering, benchmark rows excluded. The
-    project predicate runs inside ``search_fts`` itself, before its own
-    LIMIT (issue #604 follow-up) -- a post-fetch filter here would let
-    foreign-project rows starve the project's own rows out of the
-    already-truncated pool. ``search_fts`` already restricts to
-    supersession chain heads and non-stale rows (current_memories join)
-    and returns [] on any FTS5 error.
-    """
-    words, ancestors = _asked_words(query), project_ancestors(project_root)
-    if not words:
-        return []
-    held, total = store.count_fts(words, ancestors)
-    searched = words_to_search(held)
-    if not searched:
-        return []
-    hits = store.search_fts(
-        fts5_any_word(" ".join(searched)), _CANDIDATES, directory_ancestors=ancestors
-    )
-    candidates = []
-    for memory_id, _score in hits:
-        m = store.get_memory(memory_id)
-        if not m or m.get("is_benchmark"):
-            continue
-        heat = float(m.get("heat") or 0.0)
-        if heat < _MIN_HEAT:
-            continue
-        candidates.append(_sqlite_result_entry(memory_id, m, heat))
-    return _closest_first(candidates, held, total)
+    """The memories that SQLite finds close to the prompt; a failure propagates."""
+    with store.acquire_interactive() as conn:
+        return _close_memories(sqlite_prompt_search, conn, query, project_root)
 
 
 def _process_event_sqlite(event: dict[str, Any], query: str) -> None:
