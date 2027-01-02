@@ -149,7 +149,8 @@ _RE_BEARER_TOKEN = re.compile(r"\bbearer\s+([A-Za-z0-9\-_\.+/=]{8,})", re.IGNORE
 
 
 _RE_KV_SECRET = re.compile(
-    r"(?i)\b(password|token|api[_\-]?key|secret[_\-]?key?|private[_\-]?key)"
+    # source: ADR-1157 — ``secret`` alone is a key, as ``password`` is
+    r"(?i)\b(password|token|api[_\-]?key|secret(?:[_\-]?key)?|private[_\-]?key)"
     r"\s*[:=]\s*"
     # source: ADR-1110 — a value the gitleaks pass already replaced is kept
     r"(['\"]?)(?!\[REDACTED)([^\s'\"]{4,})\2",

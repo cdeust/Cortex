@@ -3656,10 +3656,6 @@
       "mirror": "ADR-1122-a-pull-request-must-kill-every-mutant-in-the-functions-it-changes.md",
       "path": "adr/cortex/1122-a-pull-request-must-kill-every-mutant-in-the-functions-it-changes.md"
     },
-    "ADR-9852": {
-      "mirror": "ADR-9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md",
-      "path": "adr/cortex/9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md"
-    },
     "ADR-1123": {
       "mirror": "ADR-1123-user-tags-never-hide-a-memory-from-default-recall.md",
       "path": "adr/cortex/1123-user-tags-never-hide-a-memory-from-default-recall.md"
@@ -3788,9 +3784,9 @@
       "mirror": "ADR-1156-a-memory-never-stays-silent-about-a-file-it-lost.md",
       "path": "adr/cortex/1156-a-memory-never-stays-silent-about-a-file-it-lost.md"
     },
-    "ADR-1162": {
-      "mirror": "ADR-1162-a-write-is-merged-only-into-a-memory-of-its-own-place-and-origin.md",
-      "path": "adr/cortex/1162-a-write-is-merged-only-into-a-memory-of-its-own-place-and-origin.md"
+    "ADR-1157": {
+      "mirror": "ADR-1157-the-word-secret-alone-is-an-assignment-key-of-the-redaction-gate.md",
+      "path": "adr/cortex/1157-the-word-secret-alone-is-an-assignment-key-of-the-redaction-gate.md"
     },
     "ADR-1158": {
       "mirror": "ADR-1158-the-server-closes-its-store-and-leaves-when-the-host-stops-it.md",
@@ -3799,6 +3795,14 @@
     "ADR-1159": {
       "mirror": "ADR-1159-two-close-notes-that-seem-to-disagree-both-stay-visible.md",
       "path": "adr/cortex/1159-two-close-notes-that-seem-to-disagree-both-stay-visible.md"
+    },
+    "ADR-1162": {
+      "mirror": "ADR-1162-a-write-is-merged-only-into-a-memory-of-its-own-place-and-origin.md",
+      "path": "adr/cortex/1162-a-write-is-merged-only-into-a-memory-of-its-own-place-and-origin.md"
+    },
+    "ADR-9852": {
+      "mirror": "ADR-9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md",
+      "path": "adr/cortex/9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md"
     }
   },
   "project": "cortex",

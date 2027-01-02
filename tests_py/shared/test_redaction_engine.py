@@ -91,6 +91,22 @@ def test_cortex_local_shapes_still_apply():
     assert "Hunter2Hunter2" not in redact_text("password=" + "Hunter2Hunter2")
 
 
+@pytest.mark.parametrize(
+    "key", ["secret", "SECRET", "client-secret", "secret_key", "secretkey"]
+)
+@pytest.mark.parametrize("form", ["{}:'{}'", "{}={}", "{}: {}"])
+def test_the_word_secret_alone_is_an_assignment_key(key, form):
+    """``secret[_-]?key?`` needed ``secretke``: the bare word was never a key
+    (ADR-1157). The value is under gitleaks' entropy floor, so only Cortex's
+    own shape can mask it."""
+    assert "Hunter2Hunter2" not in redact_text(form.format(key, "Hunter2Hunter2"))
+
+
+@pytest.mark.parametrize("text", ["secrets: inherit", "secretary: Alice", "secret: no"])
+def test_words_near_secret_and_short_values_are_left_alone(text):
+    assert redact_text(text) == text
+
+
 def test_vendored_rule_file_is_the_pinned_upstream_file():
     provenance = json.loads((VENDOR / "PROVENANCE.json").read_text())
     digest = hashlib.sha256((VENDOR / "gitleaks.toml").read_bytes()).hexdigest()
