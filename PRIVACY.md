@@ -131,12 +131,13 @@ personal data are not redacted, except in the history texts above.
   detected and kept across plugin updates. Apart from its own server above,
   Cortex never provisions or connects to any database you did not configure.
 
-- **History facts and archive (every backend):** plain files in
+- **History facts and archive (every backend):** files in
   `~/.claude/methodology/history/<project-id>/`, one folder per clone, named after
-  the clone's path. They are not memories: they are in no database, `recall` does
-  not return them, and consolidation does not touch them. The archive holds the text
-  of every commit, ticket and document that was read, without who wrote it, e-mail
-  addresses or credentials.
+  the clone's path. They are not memories: they are not in the memory database,
+  `recall` does not return them, and consolidation does not touch them. The archive
+  holds the text of every commit, ticket and document that was read, without who
+  wrote it, e-mail addresses or credentials. Beside it, `archive-vectors.sqlite`
+  holds one vector per passage, computed on your machine by the embedding model.
 
 Only your account can read it (ADR-1112). On macOS and Linux the database
 (with its `-wal` and `-shm` files), logs, telemetry, wiki pages, artifacts,

@@ -33,8 +33,7 @@ from mcp_server.infrastructure.history_vectors import (
     write_vectors,
 )
 
-# source: ADR-1160 -- measured on 346 questions of five repositories, 2027-01-02: past
-# sixty passages the meaning brings nothing the list of titles would not
+# source: ADR-1160 -- a choice: passages taken by their meaning, about three pages
 _NEAR = 60
 # source: ADR-1160 -- a choice: as many words as the index shows
 _EXTRACT_WORDS = 40
@@ -71,6 +70,16 @@ class Archive:
             extract = " ".join(self.texts[row].split(" ")[:_EXTRACT_WORDS])
             found.setdefault(self.owner[row], extract)
         return found, "searched"
+
+    def neighbours(self, number: int) -> list[int]:
+        """Every other event, the nearest in meaning first: by its two passages that
+        are closest. Without vectors, none."""
+        if self.vectors is None:
+            return []
+        owner = np.array(self.owner)
+        near = (self.vectors[owner == number] @ self.vectors.T).max(axis=0)
+        ranked = dict.fromkeys(owner[np.argsort(-near, kind="stable")].tolist())
+        return [other for other in ranked if other != number]
 
 
 def _passages(events: Sequence[HistoryEvent]) -> list[tuple[int, str]]:

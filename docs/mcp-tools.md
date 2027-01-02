@@ -94,7 +94,7 @@ Omitting `project_root` retains the global wiki scope.
 | `ingest_findings` | Ingest an ai-architect findings run off disk: a verified finding becomes a wiki page with receipt memos, a non-verified one a low-confidence hypothesis memory (ADR-0410) | varies |
 | `ingest_history` | Read a repository's whole Git history, its decision records and a local ticket export into decisions, pitfalls and reasons, each with the exact words of its source (ADR-1148). Local clone only: no network, no model | varies |
 | `recall_history` | The facts of that history that apply to a task or to files, each checked again before it is returned; also the files that usually change together (ADR-1148) | <200ms, more on the first call, which loads the project's facts |
-| `search_history` | Find a decision anywhere in that history, whether or not it became a fact: every commit, merge, ticket and document, by words and by meaning, by period or by path, or opened whole; each quote is checked in its source as it is returned (ADR-1160) | <200ms, more on the first call, which indexes the archive |
+| `search_history` | Find a decision anywhere in that history, whether or not it became a fact: every commit, merge, ticket and document, by words and by meaning, by period or by path, or opened whole with the five events closest to it in meaning; each quote is checked in its source as it is returned (ADR-1160) | <200ms, more on the first call, which indexes the archive |
 | `lesson_promotion` | Promote recurring lessons out of episodic memory (M-D6) | <500ms |
 | `get_grooming_health` | Grooming backlog counts and staleness ages per judgment-level kind (INC G-4) | ~1s |
 

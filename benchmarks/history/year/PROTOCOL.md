@@ -37,6 +37,8 @@ input and nothing else; the commands each ran are read afterwards.
 
 - **Primary: decisions found, of those asked**, over the eight repositories.
 - The number that name the very event, and the number the judge settled.
+- Every sitting, in order, the missed ones too. A later sitting does not erase an
+  earlier one, and the repair made between two of them is named.
 - The number struck out by the reviewer, and every decision not found, with its cause.
 - With n asked and all found, the true share is above 1 - 3/n nineteen times in twenty
   (rule of three: Hanley and Lippman-Hand, JAMA 1983;249:1743). "100 %" is the share of
@@ -47,11 +49,16 @@ input and nothing else; the commands each ran are read afterwards.
 - Tuning: certbot, dulwich, electrum, scikit-build-core, datalad, and Cortex.
 - Trial, never used for tuning before they were sat: tmt, charmcraft, packit, zarr-python
   (drawn from `candidates.txt` with the seed "validation 1").
-- Final, sat once: the eight frozen for the comparison of agents in `../PROTOCOL.md`:
+- First sitting: the eight frozen for the comparison of agents in `../PROTOCOL.md`:
   GerritCodeReview/git-repo, canonical/operator, RedHatInsights/insights-core,
   openstack/openstacksdk, openstack/neutron-lib, openstack/ironic-python-agent,
   Exa-Networks/exabgp, metoppv/improver. Their history will then have been read: they
   cannot serve that comparison any more.
+- Second sitting: the next eight of `candidates.txt`, in the order drawn with the seed
+  "validation 1", that hold at least 60 commits of the year: zephyrproject-rtos/west,
+  containers/ramalama, litestar-org/litestar, googlefonts/ufo2ft, Qiskit/qiskit-ibm-runtime,
+  reframe-hpc/reframe, mandiant/capa, vyperlang/vyper (google/turbinia holds 27 and
+  progval/Limnoria 59). Written before any of them was read.
 
 ## Limits
 

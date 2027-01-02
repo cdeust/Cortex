@@ -201,6 +201,35 @@ def test_words_and_meaning_are_taken_in_turn(repo, monkeypatch):
     assert titles == ["Paint the door", "Stop the epub build"]
 
 
+def test_an_opened_event_comes_with_those_closest_in_meaning(repo, monkeypatch):
+    use_engine(monkeypatch, "neural")
+    repo.commit("Paint the door", a_py="x\n")
+    repo.git("checkout", "-qb", "epub")
+    sha = repo.commit("Stop the epub build", date="2026-01-06T00:00:00Z", b_py="y\n")
+    repo.git("checkout", "-q", "main")
+    repo.git("merge", "-q", "--no-ff", "-m", 'Merge "Stop the epub build"', "epub")
+    later = repo.commit("Build a book again", date="2026-02-01T00:00:00Z", b_py="z\n")
+    repo.ingest()
+    near = _ask(repo, source=f"commit:{sha[:12]}")["near"]
+    assert near[0] == f"2026-02-01 commit:{later[:12]} Build a book again"
+    assert near[-1].endswith("Paint the door")
+
+
+def test_an_opened_event_shows_five_neighbours_and_none_without_a_model(
+    repo, monkeypatch
+):
+    for n in range(8):
+        repo.commit(f"epub step {n}")
+    sha = repo.git("rev-parse", "HEAD")
+    repo.ingest()
+    assert _ask(repo, source=f"commit:{sha}")["near"] == []
+    use_engine(monkeypatch, "neural")
+    repo.ingest()
+    near = _ask(repo, source=f"commit:{sha}")["near"]
+    assert len(near) == 5
+    assert not any(sha[:12] in line for line in near)
+
+
 def test_a_second_reading_encodes_only_what_is_new(repo, monkeypatch):
     engine = use_engine(monkeypatch, "neural")
     repo.commit("Stop the epub build", a_py="x\n")

@@ -3776,6 +3776,10 @@
       "mirror": "ADR-1153-a-memory-is-checked-against-the-files-it-was-written-about.md",
       "path": "adr/cortex/1153-a-memory-is-checked-against-the-files-it-was-written-about.md"
     },
+    "ADR-1160": {
+      "mirror": "ADR-1160-the-whole-archive-is-kept-and-a-tool-searches-it.md",
+      "path": "adr/cortex/1160-the-whole-archive-is-kept-and-a-tool-searches-it.md"
+    },
     "ADR-9852": {
       "mirror": "ADR-9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md",
       "path": "adr/cortex/9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md"

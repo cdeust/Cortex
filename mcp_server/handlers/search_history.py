@@ -33,6 +33,10 @@ from mcp_server.infrastructure.history_ledger import ledger_dir
 
 # source: ADR-1160 -- choices, so that a page stays under about 2 000 words
 _HITS, _DOCUMENTS, _TITLES, _CHARS = 15, 5, 100, 6000
+# Events shown beside the one that is opened. Of nine decisions agents had missed, three
+# stood first or second beside an event they had named, and the next one eighth.
+# source: ADR-1160 -- a choice, above the second and below the eighth
+_NEIGHBOURS = 5
 # source: ADR-1160 -- a choice: the titles of 99 % of the commits are shorter
 _TITLE_CHARS = 160
 # source: git hashes are looked up by prefix; GitHub links one from seven digits on
@@ -48,8 +52,9 @@ schema = {
         "words the author would have used (the function, the option, the tool's own "
         "name). When the first page does not answer, try other words, then the "
         "next `page`, then no query at all: every title of a period or of a `path`, in "
-        "order, so nothing is out of reach. `source` opens one event whole. A matter "
-        "is often decided several times: read the dates, the last one rules. Each "
+        "order, so nothing is out of reach. `source` opens one event whole, with the "
+        "five closest to it in meaning under `near`. A matter is often decided "
+        "several times: read those too, and the dates; the last one rules. Each "
         "quote is checked in its source as it is returned; `check` says when that was "
         "reverted or a document no longer says it, and `meaning` whether the local "
         "embedding model was asked too. No language model. Distinct from "
@@ -147,17 +152,31 @@ class _Reader:
         }
 
 
+def _line(event: HistoryEvent) -> str:
+    return f"{event.date[:10]} {_name(event)} {_title(event)}"
+
+
+def _near(archive: Archive, number: int) -> list[str]:
+    """The closest events that say something else: an earlier or a later decision on
+    the same matter is one of them more often than it is found by another search."""
+    order = [number, *archive.neighbours(number)]
+    _itself, *others = told_once(order, archive.events)
+    return [_line(archive.events[n]) for n, _same in others[:_NEIGHBOURS]]
+
+
 def _open(archive: Archive, reader: _Reader, source: str, page: int) -> dict[str, Any]:
     """The events ``source`` names; a hash may be given by its first digits."""
     named = [
-        event
-        for event in archive.events
+        number
+        for number, event in enumerate(archive.events)
         if source in (event.source, _name(event))
         or (event.kind == COMMIT and event.source.startswith(source))
     ]
     if len(named) != 1:
         return {"status": "not_found" if not named else "ambiguous", "events": []}
-    return {"status": "ok", "events": [reader.whole(named[0], page)]}
+    (number,) = named
+    whole = reader.whole(archive.events[number], page)
+    return {"status": "ok", "events": [whole], "near": _near(archive, number)}
 
 
 def _list(archive: Archive, bounds: Bounds, page: int) -> dict[str, Any]:
@@ -168,7 +187,7 @@ def _list(archive: Archive, bounds: Bounds, page: int) -> dict[str, Any]:
         "status": "ok" if order else "nothing_found",
         "total": len(order),
         "pages": _pages(len(order), _TITLES),
-        "events": [f"{e.date[:10]} {_name(e)} {_title(e)}" for e in shown],
+        "events": [_line(event) for event in shown],
     }
 
 
