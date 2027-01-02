@@ -11,8 +11,9 @@ has a folder ``methodology/history/<project>/`` with three files:
 - ``manifest.json``: what was read, up to which commit, the counts, and the
   names of the files above that belong to this reading.
 
-A file is named after its content: the same history gives the same bytes, and a
-reading that was interrupted cannot be mistaken for another.
+A file is named after its content: the same history gives the same bytes, a
+reading that was interrupted cannot be mistaken for another, and a file that lost
+lines is refused when it is read.
 
 Records are split over files because redaction takes more than twice the time
 on twice the text: the 3 066 facts of this repository (4 MB) took 49 s in one
@@ -50,6 +51,11 @@ def ledger_dir(root: Path) -> Path:
     return HISTORY_DIR / project
 
 
+def _digest(content: bytes) -> str:
+    """What the name of a file says of its content."""
+    return hashlib.sha256(content).hexdigest()[:16]
+
+
 def _write_parts(folder: Path, kind: str, lines: list[str]) -> tuple[list[str], int]:
     """The names of the files written, and how many records were left out.
 
@@ -58,7 +64,7 @@ def _write_parts(folder: Path, kind: str, lines: list[str]) -> tuple[list[str], 
     more, nor always JSON: such a record is searched for by halves and left out.
     """
     text = "".join(lines)
-    name = f"{kind}-{hashlib.sha256(text.encode()).hexdigest()[:16]}.jsonl"
+    name = f"{kind}-{_digest(text.encode())}.jsonl"
     if gated_files.write_text(folder / name, text) == text.encode():
         return [name], 0
     (folder / name).unlink()
@@ -97,9 +103,18 @@ def write_ledger(
     return left_out
 
 
-def _read_lines(path: Path) -> list[dict[str, Any]]:
-    text = path.read_bytes().decode()  # UTF-8, bytes.decode default
+def _records(content: bytes) -> list[dict[str, Any]]:
+    text = content.decode()  # UTF-8, bytes.decode default
     return [json.loads(line) for line in text.split("\n") if line.strip()]
+
+
+def _read_part(path: Path) -> list[dict[str, Any]]:
+    """The records of one file of the ledger. Cut at the end of a line, it would
+    still be JSON and only shorter: its name tells."""
+    content = path.read_bytes()
+    if not path.stem.endswith(f"-{_digest(content)}"):
+        raise ValueError(f"{path.name} is not the file that was written")
+    return _records(content)
 
 
 def read_facts(path: Path) -> dict[str, list[str]]:
@@ -107,7 +122,7 @@ def read_facts(path: Path) -> dict[str, list[str]]:
 
     An event the agent read and found nothing in is there with no fact.
     """
-    return {record["source"]: record["facts"] for record in _read_lines(path)}
+    return {record["source"]: record["facts"] for record in _records(path.read_bytes())}
 
 
 def read_ledger(
@@ -118,7 +133,7 @@ def read_ledger(
         return None
     manifest = json.loads((folder / _MANIFEST).read_bytes().decode())
     facts, tickets = (
-        [row for name in manifest["files"][kind] for row in _read_lines(folder / name)]
+        [row for name in manifest["files"][kind] for row in _read_part(folder / name)]
         for kind in _KINDS
     )
     return [row["content"] for row in facts], tickets, manifest

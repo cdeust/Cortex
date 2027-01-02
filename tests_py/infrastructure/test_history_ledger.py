@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -92,13 +93,19 @@ def test_a_rewrite_stopped_while_it_cleans_up_is_the_new_ledger(tmp_path, monkey
     assert (facts, tickets) == (_facts("new"), _tickets("new"))
 
 
-def test_a_lost_or_cut_file_is_an_error_not_a_shorter_ledger(tmp_path):
+@pytest.mark.parametrize("kind", ["facts", "tickets"])
+def test_a_lost_or_cut_file_is_an_error_not_a_shorter_ledger(tmp_path, kind):
+    """Emptied, cut in a line, and cut at the end of each line."""
     _write(tmp_path, "one")
-    part = next(tmp_path.glob("facts-*.jsonl"))
+    part = min(tmp_path.glob(f"{kind}-*.jsonl"))
     whole = part.read_bytes()
-    part.write_bytes(whole[: len(whole) // 2])
-    with pytest.raises(ValueError):
-        ledger.read_ledger(tmp_path)
+    ends = [found.end() for found in re.finditer(b"\n", whole[:-1])]
+    for cut in (0, len(whole) // 2, *ends):
+        part.write_bytes(whole[:cut])
+        with pytest.raises(ValueError, match="is not the file that was written"):
+            ledger.read_ledger(tmp_path)
+    part.write_bytes(whole)
+    assert ledger.read_ledger(tmp_path)[0] == _facts("one")
     part.unlink()
     with pytest.raises(FileNotFoundError):
         ledger.read_ledger(tmp_path)

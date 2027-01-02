@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 import pytest
 
 from mcp_server.handlers import recall_history
+from mcp_server.infrastructure.history_ledger import read_ledger, write_ledger
 from tests_py._history_repo import (
     DATE,
     FIX,
@@ -34,6 +36,16 @@ def read(repo) -> HistoryRepo:
     repo.with_fix()
     repo.ingest()
     return repo
+
+
+def _craft(repo: HistoryRepo, kind: str, old: str, new: str) -> None:
+    """A whole ledger with other words in it, as another hand could write one."""
+    facts, tickets, manifest = read_ledger(repo.ledger())
+    rows = {"facts": facts, "tickets": tickets}
+    text = json.dumps(rows[kind], ensure_ascii=False)
+    assert old in text
+    rows[kind] = json.loads(text.replace(old, new))
+    write_ledger(repo.ledger(), rows["facts"], rows["tickets"], manifest)
 
 
 def _status(repo: HistoryRepo, task: str = TASK) -> str:
@@ -159,9 +171,7 @@ def test_a_ticket_opens_from_the_ledger_without_a_network(repo, tmp_path):
 def test_a_ticket_whose_words_changed(repo, tmp_path):
     repo.commit("add the client", src__client_py="x = 1\n")
     _read_ticket(repo, tmp_path / "gh", _SAID)
-    part = next(repo.ledger().glob("tickets-*.jsonl"))
-    text = part.read_text(encoding="utf-8")
-    part.write_text(text.replace("is slow", "is down"), encoding="utf-8")
+    _craft(repo, "tickets", "is slow", "is down")
     assert _status(repo, "the upload stops on a slow link") == "broken"
 
 
@@ -199,12 +209,11 @@ def test_a_ledger_that_points_outside_the_tree_reads_nothing_there(read, tmp_pat
     """A team shares ledgers, so a ledger may be crafted."""
     (tmp_path / "secret.txt").write_text(f"{LINE}\n")
     (read.root / _FIXED).unlink()
-    part = next(read.ledger().glob("facts-*.jsonl"))
-    text = part.read_text(encoding="utf-8")
+    named = _FIXED
     for crafted in ("../secret.txt", str(tmp_path / "secret.txt")):
-        part.write_text(text.replace(_FIXED, crafted), encoding="utf-8")
+        _craft(read, "facts", named, crafted)
+        named = crafted
         read.git("commit", "-q", "--allow-empty", "-m", "next")
-        (read.ledger() / "manifest.json").touch()
         assert _status(read) == "gone"
 
 
