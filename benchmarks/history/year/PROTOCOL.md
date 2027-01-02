@@ -59,6 +59,21 @@ input and nothing else; the commands each ran are read afterwards.
   containers/ramalama, litestar-org/litestar, googlefonts/ufo2ft, Qiskit/qiskit-ibm-runtime,
   reframe-hpc/reframe, mandiant/capa, vyperlang/vyper (google/turbinia holds 27 and
   progval/Limnoria 59). Written before any of them was read.
+- Third sitting: the next eight of the same order, by the same rule: twisted/klein,
+  ceph/teuthology, mne-tools/mne-bids, snakemake/snakemake, nipy/heudiconv, conan-io/conan,
+  Unidata/MetPy, conda/constructor (pycqa/bandit holds 36 commits and
+  googleapis/gapic-generator-python 49). Written before any of them was read.
+
+## Repairs between two sittings
+
+- After the first, 199 of 200: to the tool. An event that is opened shows the five closest
+  to it in meaning, so that a decision that was replaced is seen beside its successor.
+- After the second, 196 of 199: to the exam. The three missed asked for a value that
+  routine updates had moved 25, 19 and 12 times in the year, and did not say when; each
+  answer gave the last value, which is right, and not the one in the key. Such a question now
+  names the month (`READER.md`), and the reviewer strikes out one that does not. Nothing
+  was changed in the tool, the draw, the candidate's instructions, the limit of six sources
+  or the judge's. The second sitting stands as it was graded.
 
 ## Limits
 

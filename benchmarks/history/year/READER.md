@@ -30,10 +30,16 @@ Output: a JSONL file, one line per decision, with these fields:
   matter without knowing that this event exists and without having read it. Concrete enough to
   have one answer (name the component or the behaviour), but in your own words: do not copy a
   run of more than three words from the text, never cite a number, a hash or a date of the
-  event, and do not give the answer away. It must stand alone: name its subject in
-  full, never "that option" or "this signer", and ask about the thing, not about the event;
+  event (but see "moved again and again" below), and do not give the answer away. It must
+  stand alone: name its subject in full, never "that option" or "this signer", and ask
+  about the thing, not about the event;
 - `hard`: the same question asked by somebody who uses none of the distinctive words of the
   text when a usual synonym or a description exists. A proper name that has no synonym stays.
+
+Moved again and again: some values change many times a year by routine (the version a
+dependency is held at, a base image, a pinned tool). "Which version do we use?" then has one
+answer for each time. For such a decision, and for no other, both forms say which time is
+meant, by the month of the event: "in April 2026, which ...". Still do not give the answer.
 
 Keep any helper file in a folder of your own (`mktemp -d`): others work beside you.
 
