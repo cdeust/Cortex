@@ -10,7 +10,7 @@ title: One content word is enough on both stores
 
 ## Status
 
-proposed. The first version traded silence for noise; the silence floor below corrects that, and the measures pass the rules written before them (2027-01-01). Its pull request was opened as a draft at the owner's request (2027-01-01).
+proposed. Amended by ADR-1155: one rule says which words a memory holds, parts of identifiers included. The first version traded silence for noise; the silence floor below corrects that, and the measures pass the rules written before them (2027-01-01). Its pull request was opened as a draft at the owner's request (2027-01-01).
 
 ## Context
 
@@ -32,7 +32,7 @@ The owner chose SQLite's hook as the version to correct towards (2026-12-31).
 
 ## First measure
 
-The 15 coding tasks of `benchmarks/history` (statements of 2026-07 to 2026-12), asked of a store that `seed_project` had filled with the repository at 2026-06-30: 28 memories, whole files for the most part. What the prompt hook would have shown, with no model:
+Fifteen coding tasks taken from this repository's own past (statements of 2026-07 to 2026-12), asked of a store that `seed_project` had filled with the repository at 2026-06-30: 28 memories, whole files for the most part. What the prompt hook would have shown, with no model:
 
 | Hook | Tasks it speaks on | Of the 45 places, README, CHANGELOG or CLAUDE.md |
 | --- | --- | --- |
@@ -40,9 +40,9 @@ The 15 coding tasks of `benchmarks/history` (statements of 2026-07 to 2026-12), 
 | PostgreSQL, this rule | 15 of 15 | 40 |
 | SQLite, 4.24.0 | 15 of 15 | 35 |
 
-So the strict rule never speaks on a real task, and the loose one always does, with the same general files. This explains why the installed product spoke after the start in 1 run of 30. Neither rule is the reference to keep. arXiv 2610.27524 reports the cost of memory that does not apply; the history module (ADR-1148) already needs a score above a floor and two words in common, and says nothing otherwise.
+So the strict rule never speaks on a real task, and the loose one always does, with the same general files. This explains why the installed product spoke after the start in 1 run of 30. Neither rule is the reference to keep. arXiv 2610.27524 reports the cost of memory that does not apply.
 
-With the floor, chosen on other questions, the hook speaks on 0 of the 15 tasks on PostgreSQL and 1 of 15 on SQLite (one memory, which does not apply). That is the right answer for this store, which holds nothing about those tasks; it also says that a better rule alone will not make an agent succeed more often. What the store holds decides that (ADR-1148).
+With the floor, chosen on other questions, the hook speaks on 0 of the 15 tasks on PostgreSQL and 1 of 15 on SQLite (one memory, which does not apply). That is the right answer for this store, which holds nothing about those tasks; it also says that a better rule alone will not make an agent succeed more often. What the store holds decides that.
 
 ## How the floor was chosen
 

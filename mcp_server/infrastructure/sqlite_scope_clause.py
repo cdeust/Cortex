@@ -1,7 +1,7 @@
 """SQLite WHERE-clause fragments: project scoping, and what a recall may return.
 
-One place both ``get_hot_memories`` and ``search_fts`` (sqlite_store_queries.py,
-sqlite_store_search.py) build the predicate from, so the SQL text and the bind
+One place both ``get_hot_memories`` (sqlite_store_queries.py) and the prompt hook's
+search (sqlite_prompt_search.py) build the predicate from, so the SQL text and the bind
 order can't drift between the two call sites (issue #604 follow-up: the
 predicate must run inside the query, before ORDER BY/LIMIT, not on the
 already-truncated result set).
@@ -21,7 +21,7 @@ def directory_scope_clause(
     """SQL fragment (leading " AND ...", or "") plus its bound params.
 
     Precondition: directory_ancestors is None (caller wants no project
-    restriction at all -- every other get_hot_memories/search_fts caller),
+    restriction at all -- every other get_hot_memories caller),
     an empty list (caller resolved no project root -- global memories
     only), or project_scope.project_ancestors(project_root)'s output.
     column_prefix is a table alias plus "." (e.g. "m.") for queries that

@@ -43,6 +43,7 @@ if [ "$1" = run ]; then
   [ -n "$FAKE_STATS" ] && echo '{}' > mutants/mutmut-stats.json
   meta=mutants/mcp_server/core/a.py.meta
   printf '{"exit_code_by_key": {%s}}' "$FAKE_MUTANTS" > "$meta"
+  echo "$FAKE_LINE"
   exit "$FAKE_RC"
 fi
 exit 0
@@ -123,6 +124,7 @@ def _run(bash, root, prefixes, fake):
         "FAKE_RC": str(fake.get("rc", 0)),
         "FAKE_STATS": fake.get("stats", "1"),
         "FAKE_MUTANTS": fake.get("mutants", ""),
+        "FAKE_LINE": fake.get("line", ""),
     }
     script = str(root / "scripts" / "mutation_check.sh")
     done = subprocess.run(
@@ -165,6 +167,21 @@ def test_changed_functions_without_a_mutant_have_nothing_to_judge(bash, tmp_path
 def test_a_failure_before_the_stats_file_still_fails(bash, tmp_path):
     done, _ = _gate(bash, tmp_path, PREFIX, rc=3, stats="")
     assert done.returncode == 3
+
+
+@pytest.mark.parametrize("bash", BASHES, ids=lambda path: f"bash={path}")
+def test_tests_that_reach_no_mutated_function_leave_only_the_scope_to_read(
+    bash, tmp_path
+):
+    """mutmut 3.8.1 then stops without its stats file. Seen on `sqlite_schema.py`, whose
+    one function returns a list of names and gives no mutant."""
+    stop = {"rc": 1, "stats": "", "line": scope.NO_TEST_LINE}
+    done, _ = _gate(bash, tmp_path, PREFIX, **stop)
+    assert done.returncode == 0, done.stderr
+    assert "hold no mutant" in done.stdout
+    mutant = f'"{PREFIX}1": null'
+    done, _ = _gate(bash, tmp_path / "judged", PREFIX, **stop, mutants=mutant)
+    assert done.returncode == 1
 
 
 @pytest.mark.parametrize("bash", BASHES, ids=lambda path: f"bash={path}")

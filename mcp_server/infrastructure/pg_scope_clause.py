@@ -46,9 +46,9 @@ def directory_scope_clause(
     """SQL fragment (leading " AND ...", or "") plus its bound params.
 
     Precondition: directory_ancestors is None (caller wants no project
-    restriction -- every other get_hot_memories/search_fts caller), an
-    empty list (caller resolved no project root -- global memories only),
-    or project_scope.project_ancestors(project_root)'s output.
+    restriction -- every other get_hot_memories caller), an empty list
+    (caller resolved no project root -- global memories only), or
+    project_scope.project_ancestors(project_root)'s output.
     Postcondition: None yields ("", ()) -- unchanged query. Any list
     (including empty) yields a clause matching is_global rows or a row
     whose normalized directory_context is in the list; PostgreSQL's

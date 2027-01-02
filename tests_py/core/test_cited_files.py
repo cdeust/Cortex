@@ -113,3 +113,13 @@ def test_the_reader_is_told_what_changed_and_what_went_and_nothing_else():
     )
     assert found == {"changed": ["b.py"], "gone": ["c.py"]}
     assert changed_since(text, {"a.py": recorded["a.py"]}, lambda *_: _THERE) == {}
+
+
+@pytest.mark.parametrize(
+    ("then", "told"), [(_THERE, {"gone": ["src/a.py"]}), (_MISSING, {})]
+)
+def test_a_removal_word_hides_no_loss_from_the_reader(then, told):
+    """Only the state of the write says whether there was something to lose."""
+    recorded = {"src/a.py": CitedFile("/repo", then)}
+    text = "We moved the loop into src/a.py."
+    assert changed_since(text, recorded, lambda *_: _MISSING) == told

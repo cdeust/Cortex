@@ -504,6 +504,16 @@ def _do_merge(
     store.update_memory_heat(cand_id, max(cand.get("heat", 0), heat))
 
 
+def keep_files_of(
+    store: MemoryStore, memory_id: int, content: str, directory: str
+) -> None:
+    """Keep what the files cited by a write are, without ever losing the write."""
+    try:
+        keep_cited_files(store, memory_id, content, directory)
+    except Exception as exc:  # noqa: BLE001 — the memory is stored; without this state its files are never called gone or changed
+        silent_failure.note("remember_helpers.cited_files", exc)
+
+
 def _build_insert_record(
     content: str,
     embedding: Any,
@@ -770,10 +780,7 @@ def insert_and_post_process(
     if isinstance(persisted, dict):
         return persisted
     mem_id = persisted
-    try:
-        keep_cited_files(store, mem_id, content, directory)
-    except Exception as exc:  # noqa: BLE001 — the memory is stored; without this state its files are never called gone or changed
-        silent_failure.note("remember_helpers.cited_files", exc)
+    keep_files_of(store, mem_id, content, directory)
     tids, tagged, slot = _run_post_store(
         mem_id,
         content,

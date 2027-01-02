@@ -24,6 +24,11 @@ from pathlib import Path
 
 # source: mutmut 3.8.1 stats.py save_stats(); written only after the stats run succeeds.
 STATS_FILE = "mutmut-stats.json"
+# source: mutmut 3.8.1 __main__.py run_stats_collection(); printed after the tests
+# passed and reached no mutated function. mutmut then stops and writes no stats file.
+NO_TEST_LINE = "Stopping early, because we could not find any test case for any mutant."
+# source: scripts/mutation_check.sh, the path of the output of `mutmut run`.
+RUN_LOG_ENV = "MUTATION_RUN_LOG"
 # source: mutmut 3.8.1 mutation/data.py SourceFileMutationData.meta_path.
 META_SUFFIX = ".meta"
 # source: mutmut 3.8.1 mutation/data.py, the key holding one entry per generated mutant.
@@ -51,16 +56,23 @@ def process_isolation(system: str) -> str:
     return ISOLATION_BY_SYSTEM[system]
 
 
+def stats_run_passed(mutants_dir: Path, run_log: str) -> bool:
+    """Whether the tests passed on the unmutated code; mutmut shows it in two ways."""
+    return (mutants_dir / STATS_FILE).is_file() or NO_TEST_LINE in run_log
+
+
 def in_scope_count(
-    mutants_dir: Path, prefixes: list[str], sources: list[str]
+    mutants_dir: Path, prefixes: list[str], sources: list[str], run_log: str = ""
 ) -> int | None:
-    """Generated mutants in scope; None without the stats or a target's meta file.
+    """Generated mutants in scope; None without a stats run or a target's meta file.
 
     A missing `.meta` for a mutated file means mutmut did not generate it as expected
     (or named it differently), so nothing can be concluded about the scope.
     """
     metas = [mutants_dir / f"{source}{META_SUFFIX}" for source in sources]
-    if not (mutants_dir / STATS_FILE).is_file() or not all(m.is_file() for m in metas):
+    if not stats_run_passed(mutants_dir, run_log) or not all(
+        meta.is_file() for meta in metas
+    ):
         return None
     count = 0
     for meta in metas:
@@ -86,7 +98,9 @@ def main(argv: list[str]) -> int:
             file=sys.stderr,
         )
         return 2
-    count = in_scope_count(Path(argv[1]), prefixes, sources)
+    log = os.environ.get(RUN_LOG_ENV)
+    run_log = Path(log).read_text(encoding="utf-8", errors="replace") if log else ""
+    count = in_scope_count(Path(argv[1]), prefixes, sources, run_log)
     if count == 0:
         print(">>> mutation: the changed functions hold no mutant; nothing to judge")
         return 0

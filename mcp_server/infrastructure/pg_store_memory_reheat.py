@@ -54,16 +54,21 @@ def list_deliberate_below_target(
                    effective_heat(c, NOW(), COALESCE(hs.factor, 1.0)::REAL)
                        AS effective_heat,
                    effective_heat(
-                       jsonb_populate_record(
-                           NULL::memories,
-                           to_jsonb(c) || jsonb_build_object('heat_base', 1.0)
-                       )::memories,
-                       NOW(), COALESCE(hs.factor, 1.0)::REAL
+                       probe.at_max, NOW(), COALESCE(hs.factor, 1.0)::REAL
                    ) AS effective_heat_at_max
               FROM candidates c
          -- source: ADR-0555
          LEFT JOIN homeostatic_state hs
                 ON hs.domain = c.domain AND hs.write_class = 'auto'
+         -- source: ADR-1156 -- OFFSET 0 keeps the planner from copying the JSON row
+         -- into each of the twelve columns that effective_heat reads
+        CROSS JOIN LATERAL (
+            SELECT jsonb_populate_record(
+                       NULL::memories,
+                       to_jsonb(c) || jsonb_build_object('heat_base', 1.0)
+                   ) AS at_max
+            OFFSET 0
+        ) probe
         )
         SELECT id, heat_base, effective_heat, effective_heat_at_max
           FROM probed

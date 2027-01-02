@@ -16,7 +16,7 @@ accepted
 
 ## Context
 
-`hooks/preemptive_context.py` runs after each Read, Edit and Write, with a limit of 5 s. In the 30 runs of the installed plugin 4.24.0 (`benchmarks/history/PROTOCOL.md`, points 19 and 20), Claude Code cancelled it 71 times, each time at 5.01 s and after the hook had printed that its work was done.
+`hooks/preemptive_context.py` runs after each Read, Edit and Write, with a limit of 5 s. In 30 runs of a coding agent with the plugin 4.24.0 installed ([one row per run](https://github.com/cdeust/Cortex/blob/6dfdaeef/benchmarks/results/history/2026-12-31-installed-cortex.csv), `replay` = 0), Claude Code cancelled it 71 times, each time at 5.01 s and after the hook had printed that its work was done.
 
 The hook opens the shared store and never closes it. The pool of connections is then collected while Python shuts down, and waits up to 5 s for each of its threads. The message is in the hook's output: "couldn't stop thread 'pool-1-worker-2' within 5.0 seconds". ADR-0479 and issue #398 closed the same hole in eight other hooks with `close_shared_store_on_exit`; this one was missed.
 

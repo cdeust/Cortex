@@ -71,7 +71,8 @@ set -e
 if [ "$RUN_RC" -ne 0 ]; then
   # mutmut asserts when no mutant matches the names; only that case is not a failure.
   if [ -n "${MUTATION_ONLY_PREFIXES:-}" ] \
-    && python3 "$ROOT/scripts/ci_mutation_scope.py" --empty-scope "$ROOT/mutants" "$@"; then
+    && MUTATION_RUN_LOG="$RUN_LOG" \
+      python3 "$ROOT/scripts/ci_mutation_scope.py" --empty-scope "$ROOT/mutants" "$@"; then
     exit 0
   fi
   exit "$RUN_RC"

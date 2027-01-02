@@ -3,7 +3,8 @@
 The closeness of a memory is the share of the prompt's weight that it holds: each
 content word weighs its squared ``idf``, so a rare word counts far more than a common
 one. A text longer than the others is discounted, as BM25 does, or a changelog would
-be close to everything. Under the floor the answer is empty: a memory that does not
+be close to everything. The words that a memory holds are counted by one rule on both
+stores (ADR-1155). Under the floor the answer is empty: a memory that does not
 apply costs an agent more than silence (arXiv 2610.27524).
 
 No model takes part: the same prompt on the same store gives the same answer.
@@ -15,12 +16,13 @@ and the discount of length"""
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Mapping, Sequence
 
+from mcp_server.shared.lexical_query import words_held
+
 # source: ADR-1149 -- chosen on 50 questions kept apart from the results: from 0.4 to
-# 0.5, a project of 48 memories shows the right one 4 times less and a wrong one 9
-# times less
+# 0.5, the right memory is shown for 36 instead of 40, and another project shows
+# something for 9 instead of 14
 _FLOOR = 0.5
 # source: ADR-1149 -- one shared word is a coincidence, unless the prompt has only one
 _MIN_SHARED = 2
@@ -30,8 +32,6 @@ _LENGTH_DISCOUNT = 0.75
 # source: ADR-1149 -- the memories read for one prompt; a choice. On 67,000 memories of
 # one project, reading every one that holds any word takes up to 5 s on PostgreSQL
 _MOST_READ = 1000
-
-_NOT_A_WORD = re.compile(r"\W+")
 
 
 def words_to_search(held: Mapping[str, int]) -> list[str]:
@@ -65,7 +65,7 @@ def closest(held: Mapping[str, int], total: int, texts: Sequence[str]) -> list[i
     needed = min(_MIN_SHARED, len(weight))
     found = []
     for place, text in enumerate(texts):
-        shared = weight.keys() & set(_NOT_A_WORD.split(text.lower()))
+        shared = words_held(weight, text)
         if len(shared) < needed:
             continue
         longer = 1 - _LENGTH_DISCOUNT + _LENGTH_DISCOUNT * len(text) / average

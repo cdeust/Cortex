@@ -36,15 +36,20 @@ _MAX_HASHED_BYTES = 4 * 1024 * 1024
 
 def find_cited_file(path: str, base: Path) -> Path | None:
     """The file a citation names: as is, under ``base``, or under ``base``
-    without its first segments (a path written in another sandbox)."""
+    without its first segments (a path written in another sandbox).
+
+    The segments that remain start at the first one that ``base`` holds: once
+    docs/adr/README.md is gone, README.md is another file."""
     cited = Path(path)
-    if cited.is_absolute() and cited.exists():
-        return cited
+    if cited.is_absolute():
+        if cited.exists():
+            return cited
+        cited = cited.relative_to(base if cited.is_relative_to(base) else cited.anchor)
     parts = cited.parts
-    for start in range(len(parts)):
-        candidate = base / Path(*parts[start:])
-        if candidate.exists():
-            return candidate
+    for start, first in enumerate(parts):
+        if (base / first).exists():
+            candidate = base / Path(*parts[start:])
+            return candidate if candidate.exists() else None
     return None
 
 

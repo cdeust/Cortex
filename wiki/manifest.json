@@ -3656,6 +3656,10 @@
       "mirror": "ADR-1122-a-pull-request-must-kill-every-mutant-in-the-functions-it-changes.md",
       "path": "adr/cortex/1122-a-pull-request-must-kill-every-mutant-in-the-functions-it-changes.md"
     },
+    "ADR-9852": {
+      "mirror": "ADR-9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md",
+      "path": "adr/cortex/9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md"
+    },
     "ADR-1123": {
       "mirror": "ADR-1123-user-tags-never-hide-a-memory-from-default-recall.md",
       "path": "adr/cortex/1123-user-tags-never-hide-a-memory-from-default-recall.md"
@@ -3776,13 +3780,21 @@
       "mirror": "ADR-1153-a-memory-is-checked-against-the-files-it-was-written-about.md",
       "path": "adr/cortex/1153-a-memory-is-checked-against-the-files-it-was-written-about.md"
     },
+    "ADR-1154": {
+      "mirror": "ADR-1154-the-decay-boundary-test-fills-the-pool-before-it-reads-it.md",
+      "path": "adr/cortex/1154-the-decay-boundary-test-fills-the-pool-before-it-reads-it.md"
+    },
+    "ADR-1155": {
+      "mirror": "ADR-1155-one-rule-says-which-words-a-memory-holds.md",
+      "path": "adr/cortex/1155-one-rule-says-which-words-a-memory-holds.md"
+    },
+    "ADR-1156": {
+      "mirror": "ADR-1156-a-memory-never-stays-silent-about-a-file-it-lost.md",
+      "path": "adr/cortex/1156-a-memory-never-stays-silent-about-a-file-it-lost.md"
+    },
     "ADR-1160": {
       "mirror": "ADR-1160-the-whole-archive-is-kept-and-a-tool-searches-it.md",
       "path": "adr/cortex/1160-the-whole-archive-is-kept-and-a-tool-searches-it.md"
-    },
-    "ADR-9852": {
-      "mirror": "ADR-9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md",
-      "path": "adr/cortex/9852-restore-the-previous-head-when-a-superseding-memory-is-deleted.md"
     }
   },
   "project": "cortex",

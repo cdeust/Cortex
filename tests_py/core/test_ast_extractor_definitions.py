@@ -27,16 +27,16 @@ pytestmark = pytest.mark.skipif(
 
 
 def _defs(language: str, source: bytes, extractor) -> list[tuple[str, str]]:
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
-    root = get_parser(language).parse(source).root_node
+    root = grammar_parser(language).parse(source).root_node
     return [(d.name, d.kind) for d in extractor(root, source)]
 
 
 def _sigs(language: str, source: bytes, extractor) -> dict[str, str]:
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
-    root = get_parser(language).parse(source).root_node
+    root = grammar_parser(language).parse(source).root_node
     return {d.name: getattr(d, "signature", "") for d in extractor(root, source)}
 
 
@@ -296,11 +296,11 @@ class TestCalleeBasename:
     """
 
     def _calls(self, language: str, source: bytes) -> dict[str, list[str]]:
-        from tree_sitter_language_pack import get_parser
+        from mcp_server.core.ast_parser import grammar_parser
 
         from mcp_server.core.ast_extractors import extract_calls_per_function
 
-        root = get_parser(language).parse(source).root_node
+        root = grammar_parser(language).parse(source).root_node
         return extract_calls_per_function(root, source)
 
     SOURCE = (

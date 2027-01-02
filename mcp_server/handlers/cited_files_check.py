@@ -37,8 +37,15 @@ def observe_cited_files(content: str, directory: str) -> dict[str, CitedFile]:
 def keep_cited_files(
     store: MemoryStore, memory_id: int, content: str, directory: str
 ) -> None:
-    """Record the state of the cited files with the memory just written."""
-    record_cited_files(store, memory_id, observe_cited_files(content, directory))
+    """Record the state of the files that ``content`` adds to the memory.
+
+    A file it already cited keeps the state of its first write: what the older
+    text says was written about that one."""
+    seen = observe_cited_files(content, directory)
+    if seen:
+        known = cited_files_of(store, [memory_id]).get(memory_id, {})
+        new = {path: cited for path, cited in seen.items() if path not in known}
+        record_cited_files(store, memory_id, new)
 
 
 def statuses_today(

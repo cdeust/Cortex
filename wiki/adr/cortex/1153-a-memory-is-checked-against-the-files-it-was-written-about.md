@@ -10,11 +10,11 @@ title: A memory is checked against the files it was written about
 
 ## Status
 
-proposed. Amends ADR-0265 (a path missing today made a memory stale), ADR-0231 (a path that exists made it `verified`) and ADR-0369 (the pass that looks again).
+proposed. Amends ADR-0265 (a path missing today made a memory stale), ADR-0231 (a path that exists made it `verified`) and ADR-0369 (the pass that looks again). Amended by ADR-1156: the reader is told of every file that went, and a path is looked for from its first segment that the project holds.
 
 ## Context
 
-Cortex 4.24.0, installed as a plugin, was read on 2027-01-01 (`benchmarks/history/INSTALLED-4.24.0.md`). Seven defects share one cause: a memory kept no trace of the files it was written about, so the check could only ask whether a path exists today.
+Cortex 4.24.0, installed as a plugin, was tried on 2027-01-01 on SQLite and on PostgreSQL. Seven defects share one cause: a memory kept no trace of the files it was written about, so the check could only ask whether a path exists today.
 
 1. A file whose content had changed left the memory `verified`.
 2. A memory that explains a removal was marked stale because the file is gone, and `recall` no longer returned it.

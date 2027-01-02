@@ -165,9 +165,13 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Changed
 
+- The `codebase` extra needs `tree-sitter-language-pack` 2.2. Its version 2 has no
+  `get_parser`, so the parser is asked of `Pack.default()`. The Python docstring and the
+  Rust `use` with an attribute are read where the new grammars put them.
 - The prompt hook and the word signal of `recall` match a memory that holds one content word
   of the text, by the same rule on both stores. The hook then says nothing when no memory
   is close enough to the prompt (ADR-1149).
+
 - The Claude review workflow is ready for a PR whose branch was rebased onto main
   (ADR-1147, first of two pull requests). Its prompt told the review to read only the
   commits pushed after the last reviewed one, and after a rebase that commit is no
@@ -323,6 +327,17 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A file that a memory cites and that has gone is always named by `recall` and the prompt
+  hook, on every page of a long memory, for the files a merged write added too, and never
+  as another file of the same name (ADR-1156). `scripts/memory_staleness_revalidate.py`
+  runs again. The heat floor of deliberate memories reads 3,000 of them in 0.4 s instead
+  of 3.6 s on PostgreSQL.
+
+- The prompt hook sees the parts of an identifier when it decides whether a memory is
+  close to the prompt, on both stores (ADR-1155): "what does the payment amount accept?"
+  found "normalizePaymentAmount rejects negative values" and showed nothing. On SQLite,
+  cold memories and those of a benchmark no longer take the places of the 50 candidates.
+
 - A memory is checked against the files it was written about (ADR-1153). `remember`
   records what each cited file was (table `memory_cited_files`, both stores). `recall`
   and the prompt hook name the files that changed or went since (`cited_files`).
@@ -345,6 +360,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   vector and word lists are now cut among the memories that the caller may receive, as on
   PostgreSQL (ADR-1151, issues #708 and #742). On 67,000 memories, with
   the change above alone, 25 questions of 150 got an empty answer; 2 do now.
+
+- The hook that runs after Read, Edit and Write (`preemptive_context`) closes its store
+  before it exits. On PostgreSQL its open pool was collected while Python shut down and
+  waited up to 5 s per thread, so Claude Code could cancel, at its limit of 5 s, a hook
+  whose work was done. Measured on the installed release 4.24.0: 4 of 9 runs late
+  before, 0 of 49 after (ADR-1150). No memory was lost by it.
 - Dependabot keeps Docker's Python 3.14 patch and digest updates but does not
   propose Python 3.15 or newer until the locked native wheels support it.
   The Dockerfiles and wheel compatibility checks are unchanged (PRs #1034,
@@ -431,6 +452,16 @@ adheres to [Semantic Versioning](https://semver.org/).
   `wiki_read` lists each memory once), so two overlapping writes (A writes, B
   writes, A records, B records) still leave A's `memory_ids` cited on B's text, and
   the page reads `current` on them.
+- `test_decay_releases_transaction_and_pool_before_yield` no longer fails on a loaded
+  machine. Changed: the test waits for the interactive and the batch pool to be filled
+  before their first client. Reason: a client that finds a psycopg pool empty makes it
+  open one more connection, and until that one is ready it counts in `pool_size` but not
+  in `pool_available`, and is idle in transaction while `register_vector` reads the
+  catalogue (`psycopg_pool` 3.3.4, `_maybe_grow_pool`; psycopg 3.3.5, `TypeInfo._fetch`).
+  Result, measured on 2027-01-01 (PostgreSQL 18.6, 4 cores, 8 busy loops): 34 of 60 runs
+  failed before, 0 of 60 after. The test now also reads the counters of the interactive
+  pool and the state of the store's main connection: it accepted a generator that held
+  either across the yield, and refuses it now (ADR-1154).
 - Test isolation of the wiki tables (issue #715): the between-test cleanup
   (`tests_py/_store_cleanup.py`) now clears `wiki.citations` and `wiki.pages`, so a
   page row one handler test wrote no longer survives into the next test that reads

@@ -26,9 +26,9 @@ pytestmark = pytest.mark.skipif(
 
 
 def _root(language: str, source: bytes):
-    from tree_sitter_language_pack import get_parser
+    from mcp_server.core.ast_parser import grammar_parser
 
-    return get_parser(language).parse(source).root_node
+    return grammar_parser(language).parse(source).root_node
 
 
 def _full_imports(

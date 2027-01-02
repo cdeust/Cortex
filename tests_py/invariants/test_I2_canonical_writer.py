@@ -62,7 +62,7 @@ _ALLOWED_WRITERS: set[tuple[str, int]] = {
     # issue #750) so SQLite runs it too. One UPDATE serves both.
     ("infrastructure/file_memory_priming.py", 69),
     # CAS-guarded deliberate reheat.
-    ("infrastructure/pg_store_memory_reheat.py", 104),
+    ("infrastructure/pg_store_memory_reheat.py", 109),
 }
 
 

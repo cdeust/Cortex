@@ -27,6 +27,11 @@ _SMALL, _LARGE = "7137", "67000"
 PAIRS: list[tuple[str, Arm, Arm]] = [
     ("hook", ("postgresql", "floor", _SMALL), ("postgresql", "before", _SMALL)),
     ("hook", ("sqlite", "floor", _SMALL), ("sqlite", "before", _SMALL)),
+    *(
+        ("hook", (store, version, _SMALL), (store, "floor", _SMALL))
+        for version in ("store-words", "one-rule")
+        for store in ("postgresql", "sqlite")
+    ),
     ("recall", ("sqlite", "before", _SMALL), ("postgresql", "before", _SMALL)),
     *(
         ("recall", ("sqlite", version, size), ("postgresql", "before", size))

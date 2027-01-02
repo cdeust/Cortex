@@ -706,54 +706,6 @@
       "issue": "#717"
     },
     {
-      "mutant": "mcp_server.infrastructure.history_ledger.x_write_ledger__mutmut_19",
-      "removed": "lines = [json.dumps(row, ensure_ascii=False) + \"\\n\" for row in rows]",
-      "added": "lines = [json.dumps(row, ensure_ascii=None) + \"\\n\" for row in rows]",
-      "kind": "equivalent-by-construction",
-      "rationale": "json reads ensure_ascii only for its truth value: `if (not skipkeys and ensure_ascii and` in json.dumps, `if self.ensure_ascii:` in JSONEncoder.encode and iterencode (CPython 3.12 Lib/json/__init__.py and encoder.py). None and False take the same branch for every record, so the lines written are the same bytes. The variant without the argument, which escapes non-ASCII text, is killed by the ledger tests.",
-      "issue": "#1146"
-    },
-    {
-      "mutant": "mcp_server.core.history_checker.xǁHistoryCheckerǁ_open__mutmut_20",
-      "removed": "path, blob, \"\", self._git.read_blob(self.root, blob)",
-      "added": "path, blob, None, self._git.read_blob(self.root, blob)",
-      "kind": "equivalent-by-construction",
-      "rationale": "The third argument is the date of the event a check opens for a document. The event goes only into the Observation given to check_fact, which reads its source (kind and ref), its text (title and body) and paths[0], never its date; HistoryEvent does not validate the date, and the event is kept in a private cache that ends with the checker. HistoryChecker.check returns a status and a detail built from those same fields, so no caller can tell one date from another. What the other arguments of the call carry is pinned by tests_py/core/test_history_checker.py.",
-      "issue": "#1146"
-    },
-    {
-      "mutant": "mcp_server.core.history_checker.xǁHistoryCheckerǁ_open__mutmut_26",
-      "removed": "path, blob, \"\", self._git.read_blob(self.root, blob)",
-      "added": "path, blob, \"XXXX\", self._git.read_blob(self.root, blob)",
-      "kind": "equivalent-by-construction",
-      "rationale": "The third argument is the date of the event a check opens for a document. The event goes only into the Observation given to check_fact, which reads its source (kind and ref), its text (title and body) and paths[0], never its date; HistoryEvent does not validate the date, and the event is kept in a private cache that ends with the checker. HistoryChecker.check returns a status and a detail built from those same fields, so no caller can tell one date from another. What the other arguments of the call carry is pinned by tests_py/core/test_history_checker.py.",
-      "issue": "#1146"
-    },
-    {
-      "mutant": "mcp_server.core.history_checker.xǁHistoryCheckerǁ_today__mutmut_17",
-      "removed": "return document_event(path, blob, \"\", text or \"\")",
-      "added": "return document_event(path, blob, None, text or \"\")",
-      "kind": "equivalent-by-construction",
-      "rationale": "The third argument is the date of the event a check opens for a document. The event goes only into the Observation given to check_fact, which reads its source (kind and ref), its text (title and body) and paths[0], never its date; HistoryEvent does not validate the date, and the event is kept in a private cache that ends with the checker. HistoryChecker.check returns a status and a detail built from those same fields, so no caller can tell one date from another. What the other arguments of the call carry is pinned by tests_py/core/test_history_checker.py.",
-      "issue": "#1146"
-    },
-    {
-      "mutant": "mcp_server.core.history_checker.xǁHistoryCheckerǁ_today__mutmut_23",
-      "removed": "return document_event(path, blob, \"\", text or \"\")",
-      "added": "return document_event(path, blob, \"XXXX\", text or \"\")",
-      "kind": "equivalent-by-construction",
-      "rationale": "The third argument is the date of the event a check opens for a document. The event goes only into the Observation given to check_fact, which reads its source (kind and ref), its text (title and body) and paths[0], never its date; HistoryEvent does not validate the date, and the event is kept in a private cache that ends with the checker. HistoryChecker.check returns a status and a detail built from those same fields, so no caller can tell one date from another. What the other arguments of the call carry is pinned by tests_py/core/test_history_checker.py.",
-      "issue": "#1146"
-    },
-    {
-      "mutant": "mcp_server.core.history_model.x_render_fact__mutmut_14",
-      "removed": "record = json.dumps(asdict(fact), ensure_ascii=False, sort_keys=True)",
-      "added": "record = json.dumps(asdict(fact), ensure_ascii=None, sort_keys=True)",
-      "kind": "equivalent-by-construction",
-      "rationale": "json reads ensure_ascii only as a truth value (CPython 3.12 Lib/json: `if self.ensure_ascii` in JSONEncoder.encode and iterencode, and `ensure_ascii and` in dumps), so None and False select the same encoder and give the same text. The variant that differs, ensure_ascii=True, is killed by test_the_stored_text_is_readable_and_the_same_on_every_machine in tests_py/core/test_history_model.py.",
-      "issue": "#1146"
-    },
-    {
       "mutant": "mcp_server.infrastructure.sqlite_store_recall_signals.xǁSqliteRecallSignalsMixinǁ_vec_pool_with_ties__mutmut_79",
       "removed": "query, \"WHERE distance = ? ORDER BY rowid\", (boundary,), filters",
       "added": "query, \"where distance = ? order by rowid\", (boundary,), filters",
@@ -904,6 +856,110 @@
       "kind": "equivalent-by-construction",
       "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The statement comes from ADR-1153.",
       "issue": "#345"
+    },
+    {
+      "mutant": "mcp_server.shared.lexical_query.x__as_indexed__mutmut_15",
+      "removed": "return \"\".join(f\" {token} \" for token in _FTS5_TOKEN.findall(bare))",
+      "added": "return \"XXXX\".join(f\" {token} \" for token in _FTS5_TOKEN.findall(bare))",
+      "kind": "equivalent-by-construction",
+      "rationale": "words_held is the only caller and passes both the text and each word through this function, so the separator stands between two tokens on both sides or on neither. Each token keeps its own spaces, and the added separator is in upper case where every token is in lower case, so it is never taken for a word.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_search.xǁSqliteSearchMixinǁsearch_fts__mutmut_8",
+      "removed": "\"SELECT memories_fts.rowid AS rowid, memories_fts.rank AS rank \"",
+      "added": "\"select memories_fts.rowid as rowid, memories_fts.rank as rank \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_search.xǁSqliteSearchMixinǁsearch_fts__mutmut_17",
+      "removed": "\"WHERE memories_fts MATCH ? AND NOT m.is_stale \"",
+      "added": "\"where memories_fts match ? and not m.is_stale \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.sqlite_store_search.xǁSqliteSearchMixinǁsearch_fts__mutmut_18",
+      "removed": "\"WHERE memories_fts MATCH ? AND NOT m.is_stale \"",
+      "added": "\"WHERE MEMORIES_FTS MATCH ? AND NOT M.IS_STALE \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_search.xǁPgSearchMixinǁsearch_fts__mutmut_8",
+      "removed": "\"SELECT id, ts_rank_cd(content_tsv, \"",
+      "added": "\"select id, ts_rank_cd(content_tsv, \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_search.xǁPgSearchMixinǁsearch_fts__mutmut_9",
+      "removed": "\"SELECT id, ts_rank_cd(content_tsv, \"",
+      "added": "\"SELECT ID, TS_RANK_CD(CONTENT_TSV, \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.pg_store_search.xǁPgSearchMixinǁsearch_fts__mutmut_17",
+      "removed": "\"WHERE content_tsv @@ plainto_tsquery('english', %s) AND NOT is_stale \"",
+      "added": "\"where content_tsv @@ plainto_tsquery('english', %s) and not is_stale \"",
+      "kind": "equivalent-by-construction",
+      "rationale": "SQL key words and unquoted names are case-insensitive on both stores (PostgreSQL 18 docs, 4.1.1 Identifiers and Key Words; https://sqlite.org/lang_keywords.html). No string literal of the statement changes, and its values are bound apart, so changing its case changes nothing. The line is next to the scope fragment that ADR-1155 removed from the statement.",
+      "issue": "#742"
+    },
+    {
+      "mutant": "mcp_server.infrastructure.history_ledger.x_write_ledger__mutmut_19",
+      "removed": "lines = [json.dumps(row, ensure_ascii=False) + \"\\n\" for row in rows]",
+      "added": "lines = [json.dumps(row, ensure_ascii=None) + \"\\n\" for row in rows]",
+      "kind": "equivalent-by-construction",
+      "rationale": "json reads ensure_ascii only for its truth value: `if (not skipkeys and ensure_ascii and` in json.dumps, `if self.ensure_ascii:` in JSONEncoder.encode and iterencode (CPython 3.12 Lib/json/__init__.py and encoder.py). None and False take the same branch for every record, so the lines written are the same bytes. The variant without the argument, which escapes non-ASCII text, is killed by the ledger tests.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.core.history_checker.xǁHistoryCheckerǁ_open__mutmut_20",
+      "removed": "path, blob, \"\", self._git.read_blob(self.root, blob)",
+      "added": "path, blob, None, self._git.read_blob(self.root, blob)",
+      "kind": "equivalent-by-construction",
+      "rationale": "The third argument is the date of the event a check opens for a document. The event goes only into the Observation given to check_fact, which reads its source (kind and ref), its text (title and body) and paths[0], never its date; HistoryEvent does not validate the date, and the event is kept in a private cache that ends with the checker. HistoryChecker.check returns a status and a detail built from those same fields, so no caller can tell one date from another. What the other arguments of the call carry is pinned by tests_py/core/test_history_checker.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.core.history_checker.xǁHistoryCheckerǁ_open__mutmut_26",
+      "removed": "path, blob, \"\", self._git.read_blob(self.root, blob)",
+      "added": "path, blob, \"XXXX\", self._git.read_blob(self.root, blob)",
+      "kind": "equivalent-by-construction",
+      "rationale": "The third argument is the date of the event a check opens for a document. The event goes only into the Observation given to check_fact, which reads its source (kind and ref), its text (title and body) and paths[0], never its date; HistoryEvent does not validate the date, and the event is kept in a private cache that ends with the checker. HistoryChecker.check returns a status and a detail built from those same fields, so no caller can tell one date from another. What the other arguments of the call carry is pinned by tests_py/core/test_history_checker.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.core.history_checker.xǁHistoryCheckerǁ_today__mutmut_17",
+      "removed": "return document_event(path, blob, \"\", text or \"\")",
+      "added": "return document_event(path, blob, None, text or \"\")",
+      "kind": "equivalent-by-construction",
+      "rationale": "The third argument is the date of the event a check opens for a document. The event goes only into the Observation given to check_fact, which reads its source (kind and ref), its text (title and body) and paths[0], never its date; HistoryEvent does not validate the date, and the event is kept in a private cache that ends with the checker. HistoryChecker.check returns a status and a detail built from those same fields, so no caller can tell one date from another. What the other arguments of the call carry is pinned by tests_py/core/test_history_checker.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.core.history_checker.xǁHistoryCheckerǁ_today__mutmut_23",
+      "removed": "return document_event(path, blob, \"\", text or \"\")",
+      "added": "return document_event(path, blob, \"XXXX\", text or \"\")",
+      "kind": "equivalent-by-construction",
+      "rationale": "The third argument is the date of the event a check opens for a document. The event goes only into the Observation given to check_fact, which reads its source (kind and ref), its text (title and body) and paths[0], never its date; HistoryEvent does not validate the date, and the event is kept in a private cache that ends with the checker. HistoryChecker.check returns a status and a detail built from those same fields, so no caller can tell one date from another. What the other arguments of the call carry is pinned by tests_py/core/test_history_checker.py.",
+      "issue": "#1146"
+    },
+    {
+      "mutant": "mcp_server.core.history_model.x_render_fact__mutmut_14",
+      "removed": "record = json.dumps(asdict(fact), ensure_ascii=False, sort_keys=True)",
+      "added": "record = json.dumps(asdict(fact), ensure_ascii=None, sort_keys=True)",
+      "kind": "equivalent-by-construction",
+      "rationale": "json reads ensure_ascii only as a truth value (CPython 3.12 Lib/json: `if self.ensure_ascii` in JSONEncoder.encode and iterencode, and `ensure_ascii and` in dumps), so None and False select the same encoder and give the same text. The variant that differs, ensure_ascii=True, is killed by test_the_stored_text_is_readable_and_the_same_on_every_machine in tests_py/core/test_history_model.py.",
+      "issue": "#1146"
     }
   ]
 }
