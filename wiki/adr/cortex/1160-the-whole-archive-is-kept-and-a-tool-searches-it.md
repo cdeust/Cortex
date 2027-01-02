@@ -125,7 +125,9 @@ The judge was not needed. An answer named 2.3 events on average, and the right o
 
 200 of 200 shows a share above 98.5 % at 95 % confidence, not 100 % of every decision ever taken (rule of three, Hanley & Lippman-Hand, JAMA 1983;249:1743). Over the three sittings, 595 of 599. Every question, answer and verdict is in `benchmarks/results/history/2027-01-02-year-of-archive.csv`.
 
-What it does not show: that an agent without this tool, given `git log`, would find fewer; that an agent fixes more tasks with it; and, for these 24 repositories, anything about issues and pull request threads, which git does not hold.
+Cortex itself, with its issues and pull requests, was asked last: 25 decisions, 6 struck out, 19 asked (8 commits, 9 pull requests, 2 issues), 19 found, each by its very event. Cortex served to tune the tool, so this is no proof beside the eight repositories; it shows the tool at work on threads. Grading it showed a fault of the grader: a pull request named by a short number (`pr:419`) was not recognised. Repaired in `paper.py`, with its test; the three sittings, graded again, give the same counts.
+
+What it does not show: that an agent without this tool, given `git log`, would find fewer; that an agent fixes more tasks with it; and, for the 24 repositories, anything about issues and pull request threads, which git does not hold.
 
 ## Consequences
 

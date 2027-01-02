@@ -118,6 +118,22 @@ def test_an_answer_that_names_the_event_counts_and_the_others_go_to_the_judge():
     assert [(r["q"], len(r["returned"])) for r in left] == [(2, 7), (3, 1), (4, 0)]
 
 
+@pytest.mark.parametrize(
+    ("named", "event", "same"),
+    [
+        ("pr:41", "pr:41", True),
+        ("pr:41", "pr:419", False),
+        ("issue:9", "issue:94", False),
+        ("commit:0a1b2c3", "commit:0a1b2c3d4e5f", True),
+        ("commit:0a1b2c", "commit:0a1b2c3d4e5f", False),
+        ("doc:docs/a.md", "doc:docs/a.md", True),
+        ("doc:docs/a", "doc:docs/a.md", False),
+    ],
+)
+def test_only_a_commit_may_be_named_by_its_first_characters(named, event, same):
+    assert paper.names_it([named], event) is same
+
+
 def test_the_judge_reads_the_events_and_not_what_the_agent_says(socket):
     (record,) = paper.drawn(_key(1), "p", 1)
     left = [{**record, "returned": ["pr:1", "pr:2"], "answer": "mine", "sure": True}]

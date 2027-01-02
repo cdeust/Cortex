@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import random
+import re
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -29,6 +30,8 @@ from benchmarks.history.year.bridge import said
 Record = dict[str, Any]
 # source: ADR-1160 -- a choice: an answer names at most six events (CANDIDATE.md)
 _SOURCES = 6
+# source: ADR-1160 -- a choice: seven characters of a hash, or more, name a commit
+_SHORT_COMMIT = re.compile(r"commit:[0-9a-f]{7,40}$")
 
 
 def read(path: str) -> list[Record]:
@@ -66,8 +69,13 @@ def drawn(key: list[Record], name: str, count: int) -> list[Record]:
 
 
 def names_it(sources: Iterable[str], event: str) -> bool:
-    """True when one of ``sources``, shortened or not, is ``event``."""
-    return any(len(s) > len("commit:") and event.startswith(s) for s in sources)
+    """True when one of ``sources`` is ``event``; only a commit may be shortened."""
+    return any(_same(source, event) for source in sources)
+
+
+def _same(source: str, event: str) -> bool:
+    shortened = _SHORT_COMMIT.match(source) is not None
+    return source == event or (shortened and event.startswith(source))
 
 
 def grade(asked: list[Record], answers: list[Record]) -> tuple[int, list[Record]]:
