@@ -711,6 +711,12 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- The redaction gate masks the value written after the word `secret` alone, as it does
+  after `password` and `token` (ADR-1157). The rule only knew `secret_key` and its
+  variants, so a short or simple password written after `secret:` or `secret=` was
+  stored as it was: all of 2,000 random passwords of 8 characters before, none after.
+  Rows written before this version are not rewritten. Ordinary text of that form is
+  masked too (`secret: none` loses `none`), as it already was after `password`.
 - Update the MCPB packaging CLI's transitive `node-forge` from 1.4.2 to 1.4.4
   (GHSA-6889-vf6x-f3g5, GHSA-6cv4-p8m7-4r25, GHSA-j8rw-jp99-435v,
   GHSA-w4xr-hqv8-ch44 and GHSA-w73w-hhm4-q25p). The `@anthropic-ai/mcpb`
