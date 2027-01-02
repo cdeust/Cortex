@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass
+from itertools import zip_longest
 from typing import Any
 
 from mcp_server.core.history_extract import short_title
@@ -101,6 +102,18 @@ def passages(event: HistoryEvent) -> list[str]:
             found.append(piece)
             size = words
     return found or [""]
+
+
+def passage_text(event: HistoryEvent, text: str) -> str:
+    """What a passage is read with to know what it means."""
+    return f"{event.title}\n{text}"
+
+
+def in_turn(first: Sequence[int], second: Sequence[int]) -> list[int]:
+    """One of each in turn, each once: an order that is good for one question and poor
+    for another is never more than twice as far down as in its own list."""
+    pairs = zip_longest(first, second)
+    return list(dict.fromkeys(n for pair in pairs for n in pair if n is not None))
 
 
 def said_title(event: HistoryEvent) -> str:

@@ -10,6 +10,7 @@ from mcp_server.core.history_archive import (
     Bounds,
     from_records,
     in_time,
+    in_turn,
     passages,
     said_title,
     to_record,
@@ -124,3 +125,9 @@ def test_a_document_keeps_its_path_and_a_ticket_its_number():
     document = _event("t", kind="doc", ref=f"docs/a@b.md@{_SHA}")
     assert to_record(document)["ref"] == f"docs/a@b.md@{_SHA[:REF_DIGITS]}"
     assert to_record(_event("t", kind="issue", ref="1234567"))["ref"] == "1234567"
+
+
+def test_two_orders_are_taken_in_turn_each_once():
+    assert in_turn([1, 2, 3, 4], [3, 5]) == [1, 3, 2, 5, 4]
+    assert in_turn([], [3, 5]) == [3, 5]
+    assert in_turn([0, 1], []) == [0, 1]

@@ -8,9 +8,9 @@ source: ADR-1160 ; https://www.sqlite.org/fts5.html (bm25, porter tokenizer, sni
 
 from __future__ import annotations
 
-import sqlite3
 from collections.abc import Iterable
 
+from mcp_server.infrastructure.db_connect import sqlite_connect
 from mcp_server.shared.code_tokenize import augment_content
 from mcp_server.shared.lexical_query import fts5_any_word_or_part
 
@@ -44,7 +44,7 @@ class PassageIndex:
 
     def __init__(self, passages: Iterable[tuple[int, str, str]]) -> None:
         # The server answers on one thread and may have built this on another.
-        self._db = sqlite3.connect(":memory:", check_same_thread=False)
+        self._db = sqlite_connect(":memory:", check_same_thread=False)
         self._db.execute(
             "CREATE VIRTUAL TABLE passage USING fts5("
             "title, body, parts, event UNINDEXED, tokenize='porter unicode61')"

@@ -13,8 +13,10 @@ import subprocess
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from mcp_server.core.history_model import HistoryFact, parse_fact, render_fact
-from mcp_server.handlers import ingest_history, recall_history
+from mcp_server.handlers import history_search, ingest_history, recall_history
 from mcp_server.infrastructure.history_ledger import ledger_dir, read_ledger
 
 DATE = "2026-01-05T10:00:00+00:00"
@@ -25,6 +27,31 @@ FIX = (
 )
 LINE = "    return retry_upload(connection, attempts=3)"
 TASK = "the upload is lost when the server closes an idle connection"
+
+
+class TwoIdeas:
+    """An embedding model that knows two ideas: reading, and everything else."""
+
+    model_name = "two-ideas"
+
+    def __init__(self, mode: str) -> None:
+        self.mode = mode
+        self.encoded = 0
+
+    def encode(self, text: str) -> bytes:
+        reading = any(word in text for word in ("epub", "book", "novel"))
+        return np.array([reading, not reading], np.float32).tobytes()
+
+    def encode_batch(self, texts: list[str]) -> list[bytes]:
+        self.encoded += len(texts)
+        return [self.encode(text) for text in texts]
+
+
+def use_engine(monkeypatch: Any, mode: str) -> TwoIdeas:
+    """The model the archive is read with: ``neural``, or ``fallback`` for none."""
+    engine = TwoIdeas(mode)
+    monkeypatch.setattr(history_search, "get_embedding_engine", lambda: engine)
+    return engine
 
 
 class HistoryRepo:

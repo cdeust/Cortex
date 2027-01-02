@@ -7,7 +7,14 @@ import asyncio
 import pytest
 
 from mcp_server.handlers import search_history
-from tests_py._history_repo import DATE, HistoryRepo, export_tickets, ticket
+from mcp_server.infrastructure.history_ledger import ledger_dir
+from tests_py._history_repo import (
+    DATE,
+    HistoryRepo,
+    export_tickets,
+    ticket,
+    use_engine,
+)
 
 
 @pytest.fixture
@@ -172,3 +179,45 @@ def test_a_file_named_after_a_service_does_not_lose_its_commit(repo):
     sha = repo.commit("Read sourcegraph links", a_py="x\n")
     assert repo.ingest()["left_out"]["archive"] == 0
     assert _sources(_ask(repo, "sourcegraph")) == [f"commit:{sha[:12]}"]
+
+
+def test_other_words_find_it_by_its_meaning(repo, monkeypatch):
+    use_engine(monkeypatch, "neural")
+    sha = repo.commit("Stop the epub build", a_py="x\n")
+    repo.commit("Paint the door", b_py="y\n")
+    assert repo.ingest()["meaning"] == "learned: 2 passages, 2 new"
+    answer = _ask(repo, "may I have a novel")
+    assert answer["meaning"] == "searched"
+    assert _sources(answer)[0] == f"commit:{sha[:12]}"
+    assert answer["events"][0]["quote"] == "Stop the epub build"
+
+
+def test_words_and_meaning_are_taken_in_turn(repo, monkeypatch):
+    use_engine(monkeypatch, "neural")
+    repo.commit("Paint the door", a_py="x\n")
+    repo.commit("Stop the epub build", b_py="y\n")
+    repo.ingest()
+    titles = [e["title"] for e in _ask(repo, "a book on the door")["events"]]
+    assert titles == ["Paint the door", "Stop the epub build"]
+
+
+def test_a_second_reading_encodes_only_what_is_new(repo, monkeypatch):
+    engine = use_engine(monkeypatch, "neural")
+    repo.commit("Stop the epub build", a_py="x\n")
+    repo.ingest()
+    repo.commit("Paint the door", b_py="y\n")
+    assert repo.ingest()["meaning"] == "learned: 2 passages, 1 new"
+    assert engine.encoded == 2
+
+
+def test_an_answer_by_words_alone_says_why(repo, monkeypatch):
+    repo.commit("Stop the epub build", a_py="x\n")
+    assert repo.ingest()["meaning"].startswith("not learned: the embedding model")
+    answer = _ask(repo, "epub")
+    assert len(answer["events"]) == 1
+    assert answer["meaning"] == "not searched: the embedding model is not installed"
+    use_engine(monkeypatch, "neural")
+    answer = _ask(repo, "epub")
+    assert len(answer["events"]) == 1
+    assert answer["meaning"] == "not searched: run ingest_history again"
+    assert not (ledger_dir(repo.root) / "archive-vectors.sqlite").exists()

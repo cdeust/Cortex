@@ -29,6 +29,7 @@ from mcp_server.handlers.history_reading import (
     facts_by_rule,
     read_history,
 )
+from mcp_server.handlers.history_search import learn_meaning
 from mcp_server.infrastructure import history_git as git
 from mcp_server.infrastructure.history_archive_file import write_archive
 from mcp_server.infrastructure.history_ledger import (
@@ -193,7 +194,8 @@ async def handler(args: dict[str, Any] | None = None) -> dict[str, Any]:
     contents, tickets = map(render_fact, facts), _tickets_of(history, facts)
     left_out = write_ledger(ledger, contents, tickets, manifest)
     left_out["archive"] = write_archive(ledger, list(map(to_record, history.archive)))
-    return {"ingested": True, "ledger": str(ledger), **result, "left_out": left_out}
+    answer = {"ingested": True, "ledger": str(ledger), **result, "left_out": left_out}
+    return {**answer, "meaning": learn_meaning(ledger, history.archive)}
 
 
 __all__ = ["handler", "schema"]

@@ -308,6 +308,7 @@ Run the measurement command in the header to get a current file listing.
 - `history_ledger.py` — One project's history facts and quoted tickets, `~/.claude/methodology/history/<project-id>/` (ADR-1148)
 - `history_archive_file.py` — The files of the whole archive, beside them (ADR-1160)
 - `history_index.py` — Word search over the archive, SQLite FTS5 in memory (ADR-1160)
+- `history_vectors.py` — The vectors of its passages, kept while their text stands (ADR-1160)
 - `workflow_graph_source_ast.py` — `WorkflowGraphASTSource`, the AST-layer workflow-graph loader (ADR-0046); composition point over the three modules below (issue #275 split — was one 1029-line file)
 - `ap_sync_loop.py` — `_SyncLoop`, the cross-loop sync/drain primitive pinning one event loop across an `APBridge` caller's lifetime (issue #258: drains cancelled tasks before stopping the loop, closing the "Task was destroyed but it is pending!" GC-warning race)
 - `workflow_graph_ast_symbols.py` — AST *symbol* loading: the AP label set, the symbol-type mapping, and the per-label batched query + WHERE-clause construction

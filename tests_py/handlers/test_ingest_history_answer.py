@@ -83,6 +83,7 @@ def test_the_answer_counts_what_was_read_and_the_ledger_keeps_the_counts(
         "ledger": str(repo.ledger()),
         **counted,
         "left_out": {"facts": 0, "tickets": 0, "archive": 0},
+        "meaning": "not learned: the embedding model is not installed",
     }
     manifest = _manifest(repo)
     assert {key: manifest[key] for key in counted} == counted

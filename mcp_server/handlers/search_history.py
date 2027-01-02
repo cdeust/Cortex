@@ -5,16 +5,12 @@ source: ADR-1160"""
 from __future__ import annotations
 
 from collections.abc import Sequence
-from dataclasses import dataclass
-from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
 from mcp_server.core.history_archive import (
     Bounds,
-    from_records,
     in_time,
-    passages,
     said_title,
     told_once,
 )
@@ -30,9 +26,9 @@ from mcp_server.core.history_model import (
 from mcp_server.handlers import _write_scope as scope
 from mcp_server.handlers._telemetry_wrap import instrument
 from mcp_server.handlers._tool_meta import READ_ONLY
+from mcp_server.handlers.history_search import Archive, load_archive
 from mcp_server.infrastructure import history_git
-from mcp_server.infrastructure.history_archive_file import archive_stamp, read_archive
-from mcp_server.infrastructure.history_index import PassageIndex
+from mcp_server.infrastructure.history_archive_file import archive_stamp
 from mcp_server.infrastructure.history_ledger import ledger_dir
 
 # source: ADR-1160 -- choices, so that a page stays under about 2 000 words
@@ -48,14 +44,15 @@ schema = {
     "description": (
         "Find a decision in the whole archive of this repository: every commit, merge, "
         "issue, pull request and document that `ingest_history` read. Use it to answer "
-        "'why is it so', 'did we decide', 'since when'. `query`: the words the author "
-        "would have used (the function, the option, the tool's own name); word endings "
-        "do not matter. When the first page does not answer, try other words, then the "
+        "'why is it so', 'did we decide', 'since when'. `query`: the question, or the "
+        "words the author would have used (the function, the option, the tool's own "
+        "name). When the first page does not answer, try other words, then the "
         "next `page`, then no query at all: every title of a period or of a `path`, in "
         "order, so nothing is out of reach. `source` opens one event whole. A matter "
         "is often decided several times: read the dates, the last one rules. Each "
         "quote is checked in its source as it is returned; `check` says when that was "
-        "reverted or a document no longer says it. No model. Distinct from "
+        "reverted or a document no longer says it, and `meaning` whether the local "
+        "embedding model was asked too. No language model. Distinct from "
         "`recall_history` (the few facts that apply to a task, or silence) and "
         "`recall` (session memories)."
     ),
@@ -63,7 +60,10 @@ schema = {
         "type": "object",
         "required": [],
         "properties": {
-            "query": {"type": "string", "description": "Words to look for."},
+            "query": {
+                "type": "string",
+                "description": "The question, or the words to look for.",
+            },
             "source": {
                 "type": "string",
                 "description": "One event to open: commit:<hash>, pr:12, doc:<path>.",
@@ -87,25 +87,6 @@ schema = {
         },
     },
 }
-
-
-@dataclass(frozen=True)
-class _Archive:
-    events: list[HistoryEvent]
-    index: PassageIndex
-
-
-@lru_cache(maxsize=2)  # source: ADR-1160 -- a session asks one project, or two
-def _load(root: Path, stamp: int) -> _Archive:
-    """Archive and index of one project, kept until the archive is rewritten."""
-    commits = history_git.list_commits(root, "HEAD")
-    events = from_records(read_archive(ledger_dir(root)), commits)
-    index = PassageIndex(
-        (number, event.title, text)
-        for number, event in enumerate(events)
-        for text in passages(event)
-    )
-    return _Archive(events, index)
 
 
 def _name(event: HistoryEvent) -> str:
@@ -166,7 +147,7 @@ class _Reader:
         }
 
 
-def _open(archive: _Archive, reader: _Reader, source: str, page: int) -> dict[str, Any]:
+def _open(archive: Archive, reader: _Reader, source: str, page: int) -> dict[str, Any]:
     """The events ``source`` names; a hash may be given by its first digits."""
     named = [
         event
@@ -179,7 +160,7 @@ def _open(archive: _Archive, reader: _Reader, source: str, page: int) -> dict[st
     return {"status": "ok", "events": [reader.whole(named[0], page)]}
 
 
-def _list(archive: _Archive, bounds: Bounds, page: int) -> dict[str, Any]:
+def _list(archive: Archive, bounds: Bounds, page: int) -> dict[str, Any]:
     """Every title within the bounds, oldest first."""
     order = in_time(archive.events, bounds)
     shown = (archive.events[n] for n in order[(page - 1) * _TITLES : page * _TITLES])
@@ -192,7 +173,7 @@ def _list(archive: _Archive, bounds: Bounds, page: int) -> dict[str, Any]:
 
 
 def _page_of(
-    archive: _Archive, reader: _Reader, found: dict[int, str], page: int, size: int
+    archive: Archive, reader: _Reader, found: dict[int, str], page: int, size: int
 ) -> dict[str, Any]:
     """One page of what was found; an event whose words are not in its source any more
     is withheld and counted."""
@@ -211,21 +192,22 @@ def _page_of(
 
 
 def _search(
-    archive: _Archive, reader: _Reader, query: str, bounds: Bounds, page: int
+    archive: Archive, reader: _Reader, query: str, bounds: Bounds, page: int
 ) -> dict[str, Any]:
-    """What holds a word of ``query``, closest first: what happened, and apart from it
-    what the documents say, which are long and would fill the page."""
+    """What is closest to ``query``: what happened, and apart from it what the
+    documents say, which are long and would fill the page."""
     happened: dict[int, str] = {}
     written: dict[int, str] = {}
-    for number, extract in archive.index.search(query):
+    found, meaning = archive.find(query)
+    for number, extract in found.items():
         event = archive.events[number]
         if bounds.admits(event):
             (written if event.kind == DOCUMENT else happened)[number] = extract
     events = _page_of(archive, reader, happened, page, _HITS)
     documents = _page_of(archive, reader, written, page, _DOCUMENTS)
-    found = events["events"] or documents["events"]
-    status = "ok" if found else "nothing_found"
-    return {"status": status, **events, "documents": documents}
+    shown = events["events"] or documents["events"]
+    status = "ok" if shown else "nothing_found"
+    return {"status": status, **events, "documents": documents, "meaning": meaning}
 
 
 async def _handler_impl(args: dict[str, Any] | None = None) -> dict[str, Any]:
@@ -236,7 +218,7 @@ async def _handler_impl(args: dict[str, Any] | None = None) -> dict[str, Any]:
     stamp = archive_stamp(ledger_dir(root))
     if not stamp:
         return {"status": "no_archive", "events": [], "reason": "run ingest_history"}
-    archive = _load(root, stamp)
+    archive = load_archive(root, stamp)
     page = max(1, int(args.get("page") or 1))
     bounds = Bounds(*(str(args.get(k) or "") for k in ("since", "until", "path")))
     if source := str(args.get("source") or ""):
