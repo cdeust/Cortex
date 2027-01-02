@@ -57,6 +57,7 @@ _NO_UPSTREAM_TOOLS = {
     "calibration",
     "ingest_history",  # ADR-1148: the repository's history as sourced facts
     "recall_history",
+    "search_history",  # ADR-1160: the whole archive, searched and listed
 }
 
 # Extracted to the cortex-viz MCP — never registered by this server.
@@ -105,10 +106,10 @@ class TestMain:
             # Cortex-side wrapper.
             mock_anyio_run.assert_called_once_with(mcp.run_stdio_async)
 
-    def test_standalone_baseline_is_59_tools(self):
-        """With no upstream available, exactly the 59 standalone tools register.
+    def test_standalone_baseline_is_60_tools(self):
+        """With no upstream available, exactly the 60 standalone tools register.
 
-        59 = the 49 tools re-derived 2026-07-12 (fix/bare-container-contract,
+        60 = the 49 tools re-derived 2026-07-12 (fix/bare-container-contract,
         live DB-less `tools/list` round-trip) + `wiki_migrate` (FS→PG wiki
         parity, commit 4be298a3) + `check_setup` (doctor.py facade, issue
         #115) + `ingest_document` (offline .docx / Confluence export ingest,
@@ -118,7 +119,8 @@ class TestMain:
         `resolve_prediction` and `calibration` (prediction records and their
         Brier score, ADR-1076, issue #597) + `ingest_history` and
         `recall_history` (sourced facts of a repository's history, ADR-1148:
-        local clone only, no upstream to gate on). The 3
+        local clone only, no upstream to gate on) + `search_history` (its whole
+        archive, ADR-1160). The 3
         upstream-integration tools (ingest_codebase, change_impact,
         ingest_prd) MUST NOT be advertised — every advertised tool then works
         out of the box.
@@ -127,7 +129,7 @@ class TestMain:
         names = _tool_names(codebase=False, prd=False)
         # The upstream-integration tools are gated OFF.
         assert names.isdisjoint(_UPSTREAM_TOOLS)
-        assert len(names) == 59
+        assert len(names) == 60
 
     def test_standalone_surface_holds_every_no_upstream_tool(self):
         """What that baseline is made of, and what it must never hold."""
@@ -135,18 +137,18 @@ class TestMain:
         assert _NO_UPSTREAM_TOOLS <= names
         assert names.isdisjoint(_EXTRACTED_TOOLS)
 
-    def test_with_upstreams_registers_62_tools(self):
+    def test_with_upstreams_registers_63_tools(self):
         """When both upstreams are available, the 3 integration tools register."""
         names = _tool_names(codebase=True, prd=True)
         assert _UPSTREAM_TOOLS <= names
-        assert len(names) == 62
+        assert len(names) == 63
 
     def test_codebase_only_adds_two_tools(self):
         """codebase upstream gates ingest_codebase + change_impact together."""
         names = _tool_names(codebase=True, prd=False)
         assert {"ingest_codebase", "change_impact"} <= names
         assert "ingest_prd" not in names
-        assert len(names) == 61
+        assert len(names) == 62
 
     def test_mcp_server_name_and_version(self):
         assert mcp.name == "methodology-agent"

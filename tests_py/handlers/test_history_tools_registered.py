@@ -1,4 +1,4 @@
-"""`ingest_history` and `recall_history` are reachable over MCP (ADR-1148).
+"""The three history tools are reachable over MCP (ADR-1148, ADR-1160).
 
 A small repository is read and asked through the registered tools, so what is
 held here is what a client gets: names, annotations, arguments that reach the
@@ -20,13 +20,14 @@ from mcp import Client
 from mcp.server.mcpserver import MCPServer
 
 from mcp_server import tool_registry_ingest as registry
-from mcp_server.handlers import ingest_history, recall_history
+from mcp_server.handlers import ingest_history, recall_history, search_history
 from mcp_server.handlers.latency_class import classify
 from mcp_server.infrastructure.history_ledger import ledger_dir
 
 _TOOLS = {
     "ingest_history": ingest_history.schema,
     "recall_history": recall_history.schema,
+    "search_history": search_history.schema,
 }
 _FIX = """fix: retry the upload when the server closes the connection
 
@@ -101,10 +102,11 @@ def tickets(tmp_path) -> Path:
     return folder
 
 
-def test_both_tools_are_on_the_surface_with_their_annotations():
+def test_the_tools_are_on_the_surface_with_their_annotations():
     tools = {t.name: t for t in asyncio.run(_server().list_tools())}
     assert set(_TOOLS) <= set(tools)
     assert tools["recall_history"].annotations.read_only_hint is True
+    assert tools["search_history"].annotations.read_only_hint is True
     assert tools["ingest_history"].annotations.read_only_hint is False
     assert tools["ingest_history"].annotations.idempotent_hint is True
 
@@ -121,6 +123,7 @@ def test_the_default_a_client_reads_is_the_handler_s(name):
 def test_reading_is_a_batch_job_and_asking_is_not():
     assert classify("ingest_history") == "batch"
     assert classify("recall_history") == "interactive"
+    assert classify("search_history") == "interactive"
 
 
 def test_a_repository_is_read_then_asked_through_the_tools(clone):
@@ -140,6 +143,18 @@ def test_a_repository_is_read_then_asked_through_the_tools(clone):
     assert fact["why"].startswith("The upload was lost because the server closes")
 
 
+def test_the_archive_is_searched_through_the_tool(clone):
+    asked = {"directory": str(clone), "query": "idle connections"}
+    assert _call("search_history", asked)["status"] == "no_archive"
+    _call("ingest_history", {"directory": str(clone)})
+    (found,) = _call("search_history", asked)["events"]
+    assert found["title"].startswith("fix: retry the upload")
+    whole = _call("search_history", {**asked, "source": found["source"]})["events"][0]
+    assert "Reported to […]" in whole["text"]
+    listed = _call("search_history", {"directory": str(clone), "page": 1})
+    assert listed["total"] == 2
+
+
 def test_the_ledger_holds_no_person_no_address_and_no_secret(clone, tickets):
     _call("ingest_history", {"directory": str(clone), "tickets_path": str(tickets)})
     folder = ledger_dir(clone)
@@ -151,7 +166,9 @@ def test_the_ledger_holds_no_person_no_address_and_no_secret(clone, tickets):
         assert absent not in stored
     kept = "".join(p.read_text(encoding="utf-8") for p in folder.glob("tickets-*"))
     assert "the proxy drops the connection" in kept
-    assert "Unquoted ticket" not in stored
+    assert "Unquoted ticket" not in kept
+    archive = "".join(p.read_text("utf-8") for p in folder.glob("archive-*.txt"))
+    assert "Unquoted ticket" in archive
 
 
 @pytest.mark.skipif(sys.platform == "win32", reason="POSIX modes")

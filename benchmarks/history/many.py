@@ -7,7 +7,7 @@ Primary: share of the hidden repairs that touch the 20 files the memory lists, m
 same share for the 20 most changed files, paired by repository. No model, no judge. The
 95 % interval comes from drawing the repositories again.
 
-source: ADR-1148, "Many repositories" -- the rule was written before any was measured"""
+source: ADR-1148 ; "Many repositories", a rule written before any was measured"""
 
 from __future__ import annotations
 

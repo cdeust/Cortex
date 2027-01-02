@@ -10,6 +10,7 @@ from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
+from mcp_server.core.history_archive import to_record
 from mcp_server.core.history_model import (
     COMMIT,
     DOCUMENT,
@@ -29,6 +30,7 @@ from mcp_server.handlers.history_reading import (
     read_history,
 )
 from mcp_server.infrastructure import history_git as git
+from mcp_server.infrastructure.history_archive_file import write_archive
 from mcp_server.infrastructure.history_ledger import (
     ledger_dir,
     read_facts,
@@ -157,6 +159,7 @@ def _summary(history: History, facts: list[HistoryFact]) -> dict[str, Any]:
     return {
         "rev": history.rev,
         "events": dict(Counter(event.kind for event in history.events.values())),
+        "archive": len(history.archive),
         "facts": len(facts),
         "kinds": dict(Counter(fact.kind for fact in facts)),
         "origins": dict(Counter(fact.origin for fact in facts)),
@@ -189,6 +192,7 @@ async def handler(args: dict[str, Any] | None = None) -> dict[str, Any]:
     ledger = ledger_dir(root)
     contents, tickets = map(render_fact, facts), _tickets_of(history, facts)
     left_out = write_ledger(ledger, contents, tickets, manifest)
+    left_out["archive"] = write_archive(ledger, list(map(to_record, history.archive)))
     return {"ingested": True, "ledger": str(ledger), **result, "left_out": left_out}
 
 

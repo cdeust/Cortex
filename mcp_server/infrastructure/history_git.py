@@ -138,9 +138,11 @@ def _log(root: Path, args: list[str]) -> Iterator[CommitRecord]:
         yield CommitRecord(sha, date, message[1:].strip(), paths)
 
 
-def read_commits(root: Path, rev: str) -> Iterator[CommitRecord]:
-    """Every commit reachable from ``rev`` but the merges, newest first."""
-    return _log(root, ["--no-merges", "--name-only", resolve_commit(root, rev)])
+def read_commits(root: Path, rev: str, merges: bool = False) -> Iterator[CommitRecord]:
+    """Every commit reachable from ``rev`` but the merges, newest first; or the merges
+    alone, which git lists without a path."""
+    kind = "--merges" if merges else "--no-merges"
+    return _log(root, [kind, "--name-only", resolve_commit(root, rev)])
 
 
 def list_commits(root: Path, rev: str) -> frozenset[str]:

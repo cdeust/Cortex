@@ -3,13 +3,15 @@
 Facts are not memories: consolidation rewrites a memory's text as it ages, and
 a fact is worth its exact words. They also must not surface unchecked, and the
 memory store has no way to run a fact's check before a recall. So each project
-has a folder ``methodology/history/<project>/`` with three files:
+has a folder ``methodology/history/<project>/`` with these files:
 
 - ``facts-*.jsonl``: one ``render_fact`` text per line;
 - ``tickets-*.jsonl``: the cleaned text of the tickets the facts quote, so a
   quoted ticket opens without a network;
 - ``manifest.json``: what was read, up to which commit, the counts, and the
   names of the files above that belong to this reading.
+
+The whole archive stands beside them (``history_archive_file``).
 
 A file is named after its content: the same history gives the same bytes, a
 reading that was interrupted cannot be mistaken for another, and a file that lost
@@ -41,7 +43,7 @@ HISTORY_DIR = METHODOLOGY_DIR / "history"
 _MANIFEST = "manifest.json"
 _KINDS = ("facts", "tickets")
 # source: ADR-1148 — records per file; the same facts gave files of 171 kB at most
-_PER_FILE = 100
+PER_FILE = 100
 
 
 def ledger_dir(root: Path) -> Path:
@@ -56,7 +58,9 @@ def _digest(content: bytes) -> str:
     return hashlib.sha256(content).hexdigest()[:16]
 
 
-def _write_parts(folder: Path, kind: str, lines: list[str]) -> tuple[list[str], int]:
+def write_parts(
+    folder: Path, kind: str, lines: list[str], suffix: str = ".jsonl"
+) -> tuple[list[str], int]:
     """The names of the files written, and how many records were left out.
 
     The gate can find a secret's shape in the quotes and escapes of a record's
@@ -64,15 +68,15 @@ def _write_parts(folder: Path, kind: str, lines: list[str]) -> tuple[list[str], 
     more, nor always JSON: such a record is searched for by halves and left out.
     """
     text = "".join(lines)
-    name = f"{kind}-{_digest(text.encode())}.jsonl"
+    name = f"{kind}-{_digest(text.encode())}{suffix}"
     if gated_files.write_text(folder / name, text) == text.encode():
         return [name], 0
     (folder / name).unlink()
     if len(lines) == 1:
         return [], 1
     half = len(lines) // 2
-    first, less = _write_parts(folder, kind, lines[:half])
-    second, fewer = _write_parts(folder, kind, lines[half:])
+    first, less = write_parts(folder, kind, lines[:half], suffix)
+    second, fewer = write_parts(folder, kind, lines[half:], suffix)
     return first + second, less + fewer
 
 
@@ -90,8 +94,8 @@ def write_ledger(
     left_out = dict.fromkeys(records, 0)
     for kind, rows in records.items():
         lines = [json.dumps(row, ensure_ascii=False) + "\n" for row in rows]
-        for at in range(0, len(lines), _PER_FILE):
-            names, less = _write_parts(folder, kind, lines[at : at + _PER_FILE])
+        for at in range(0, len(lines), PER_FILE):
+            names, less = write_parts(folder, kind, lines[at : at + PER_FILE])
             files[kind] += names
             left_out[kind] += less
     manifest = {**manifest, "left_out": left_out, "files": files}
@@ -108,13 +112,13 @@ def _records(content: bytes) -> list[dict[str, Any]]:
     return [json.loads(line) for line in text.split("\n") if line.strip()]
 
 
-def _read_part(path: Path) -> list[dict[str, Any]]:
-    """The records of one file of the ledger. Cut at the end of a line, it would
-    still be JSON and only shorter: its name tells."""
+def read_part(path: Path) -> bytes:
+    """One file of the ledger. Cut at the end of a line, it would still be JSON and
+    only shorter: its name tells."""
     content = path.read_bytes()
     if not path.stem.endswith(f"-{_digest(content)}"):
         raise ValueError(f"{path.name} is not the file that was written")
-    return _records(content)
+    return content
 
 
 def read_facts(path: Path) -> dict[str, list[str]]:
@@ -133,7 +137,11 @@ def read_ledger(
         return None
     manifest = json.loads((folder / _MANIFEST).read_bytes().decode())
     facts, tickets = (
-        [row for name in manifest["files"][kind] for row in _read_part(folder / name)]
+        [
+            row
+            for name in manifest["files"][kind]
+            for row in _records(read_part(folder / name))
+        ]
         for kind in _KINDS
     )
     return [row["content"] for row in facts], tickets, manifest

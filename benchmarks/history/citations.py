@@ -11,7 +11,7 @@ Spaces and line ends are not compared. Tickets are not read: git has none.
 
     python -m benchmarks.history.citations <repository> [<before>]
 
-source: ADR-1148, "Citations"."""
+source: ADR-1148 ; "Citations"."""
 
 from __future__ import annotations
 

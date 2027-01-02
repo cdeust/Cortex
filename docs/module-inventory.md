@@ -213,6 +213,7 @@ not exist." The registered tools are listed in `docs/mcp-tools.md`.
 - `history_check.py`, `history_checker.py` — The check of a fact, run again each time before it is used
 - `history_rank.py` — Which facts apply to a task or to files, and when to say nothing
 - `history_recall.py` — The first facts that apply and whose check passes now
+- `history_archive.py` — Every event whole, cut into passages; what says the same thing is told once (ADR-1160)
 - `history_cochange.py` — Files that changed together (association rules over commits)
 
 *Undocumented (measured, not yet catalogued individually):* `core/streaming/`
@@ -305,6 +306,8 @@ Run the measurement command in the header to get a current file listing.
 - `history_git.py` — Reads commits, trees, blobs and reverts of the local clone; never fetches, never reads who wrote a commit (ADR-1148)
 - `history_tickets.py` — Reads the ticket export written by `scripts/export_history_tickets.py` (ADR-1148)
 - `history_ledger.py` — One project's history facts and quoted tickets, `~/.claude/methodology/history/<project-id>/` (ADR-1148)
+- `history_archive_file.py` — The files of the whole archive, beside them (ADR-1160)
+- `history_index.py` — Word search over the archive, SQLite FTS5 in memory (ADR-1160)
 - `workflow_graph_source_ast.py` — `WorkflowGraphASTSource`, the AST-layer workflow-graph loader (ADR-0046); composition point over the three modules below (issue #275 split — was one 1029-line file)
 - `ap_sync_loop.py` — `_SyncLoop`, the cross-loop sync/drain primitive pinning one event loop across an `APBridge` caller's lifetime (issue #258: drains cancelled tasks before stopping the loop, closing the "Task was destroyed but it is pending!" GC-warning race)
 - `workflow_graph_ast_symbols.py` — AST *symbol* loading: the AP label set, the symbol-type mapping, and the per-label batched query + WHERE-clause construction
@@ -319,8 +322,8 @@ was the drift #114 was filed against).
 
 ## handlers/ — Composition roots
 
-59 standalone tools + 3 upstream-integration tools conditionally registered
-(62 total) + a `handlers/consolidation/` subpackage + per-tool helpers. See
+60 standalone tools + 3 upstream-integration tools conditionally registered
+(63 total) + a `handlers/consolidation/` subpackage + per-tool helpers. See
 `docs/mcp-tools.md` for the full tool catalogue with purpose and target
 latency.
 

@@ -19,6 +19,7 @@ from mcp_server.handlers import (
     ingest_history,
     ingest_prd,
     recall_history,
+    search_history,
 )
 from mcp_server.mcp_progress import McpProgress
 from mcp_server.shared.progress import NullProgress
@@ -37,6 +38,7 @@ SCHEMAS: dict[str, dict] = {
     "ingest_document": ingest_document.schema,
     "ingest_history": ingest_history.schema,
     "recall_history": recall_history.schema,
+    "search_history": search_history.schema,
 }
 
 
@@ -45,9 +47,9 @@ def register(mcp: MCPServer, *, codebase: bool = True, prd: bool = True) -> None
 
     source: ADR-0696
 
-    ``ingest_findings``, ``ingest_document``, ``ingest_history`` and
-    ``recall_history`` always register: they read local files and the local
-    clone, with no upstream MCP dependency to gate on.
+    ``ingest_findings``, ``ingest_document``, ``ingest_history``,
+    ``recall_history`` and ``search_history`` always register: they read local
+    files and the local clone, with no upstream MCP dependency to gate on.
     """
     if codebase:
         _register_ingest_codebase(mcp)
@@ -58,6 +60,7 @@ def register(mcp: MCPServer, *, codebase: bool = True, prd: bool = True) -> None
     _register_ingest_document(mcp)
     _register_ingest_history(mcp)
     _register_recall_history(mcp)
+    _register_search_history(mcp)
 
 
 def _register_ingest_codebase(mcp: MCPServer) -> None:
@@ -250,4 +253,34 @@ def _register_recall_history(mcp: MCPServer) -> None:
                 "limit": limit,
             },
             tool_name="recall_history",
+        )
+
+
+def _register_search_history(mcp: MCPServer) -> None:
+    @mcp.tool(
+        name="search_history",
+        **tool_kwargs(search_history.schema),
+    )
+    async def tool_search_history(
+        query: str | None = None,
+        source: str | None = None,
+        since: str | None = None,
+        until: str | None = None,
+        path: str | None = None,
+        page: int = 1,
+        directory: str | None = None,
+    ) -> dict[str, Any]:
+        """Find a decision in the whole archive of the repository."""
+        return await safe_handler(
+            search_history.handler,
+            {
+                "query": query,
+                "source": source,
+                "since": since,
+                "until": until,
+                "path": path,
+                "page": page,
+                "directory": directory,
+            },
+            tool_name="search_history",
         )

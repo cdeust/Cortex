@@ -10,6 +10,7 @@ source: ADR-1148"""
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from itertools import takewhile
 
 from mcp_server.shared.redaction_gate import redact_text
@@ -69,8 +70,12 @@ def clean_text(text: str) -> str:
     return _EMAIL.sub(_OMITTED, text).strip()
 
 
+@lru_cache(maxsize=256)
 def cleaned(text: str) -> str:
-    """``clean_text``, then every secret replaced by the redaction gate."""
+    """``clean_text``, then every secret replaced by the redaction gate.
+
+    Kept: a page of a search opens the same few documents again and again, and the
+    gate takes 40 ms on a long one (2027-01-02, certbot's documents)."""
     return redact_text(clean_text(text))
 
 

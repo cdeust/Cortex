@@ -24,7 +24,12 @@ adheres to [Semantic Versioning](https://semver.org/).
   source opens and holds the words, the files exist, nothing reverted it. When the line
   it wrote was rewritten since, the answer says that it may be outdated. It returns
   nothing when nothing applies. Neither uses the network or a model. Standalone tools go
-  from 57 to 59 (62 with the upstream integrations).
+  from 57 to 60 with the next entry (63 with the upstream integrations).
+- `search_history` (ADR-1160): the whole archive of the repository, not only the facts a
+  rule recognised. `ingest_history` now keeps every commit, merge, ticket and document,
+  cleaned and redacted; the tool searches their words (SQLite FTS5, Porter stemmer),
+  lists every title of a period or of a path, or opens one event whole, and checks each
+  quote in its source as it returns it. No network, no model.
 - `scripts/export_history_tickets.py <owner>/<repo> --out <folder>`: saves a GitHub
   repository's issues, pull requests and comments with the user's own `gh` login, for
   `ingest_history`'s `tickets_path`. A page GitHub refuses leaves no folder; comments a

@@ -62,6 +62,7 @@ def _mixed(repo: HistoryRepo, folder) -> dict:
     counted = {
         "rev": head,
         "events": {"commit": 4, "issue": 2, "doc": 1},
+        "archive": 7,
         "facts": 4,
         "kinds": {"pitfall": 2, "reason": 1, "decision": 1},
         "origins": {"rule": 4},
@@ -81,7 +82,7 @@ def test_the_answer_counts_what_was_read_and_the_ledger_keeps_the_counts(
         "ingested": True,
         "ledger": str(repo.ledger()),
         **counted,
-        "left_out": {"facts": 0, "tickets": 0},
+        "left_out": {"facts": 0, "tickets": 0, "archive": 0},
     }
     manifest = _manifest(repo)
     assert {key: manifest[key] for key in counted} == counted

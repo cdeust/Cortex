@@ -59,6 +59,8 @@ _LATENCY_CLASS: dict[str, LatencyClass] = {
     "calibration": "interactive",
     # A few facts checked against the working tree, no scan of the history
     "recall_history": "interactive",
+    # A page of an index kept in memory, and the check of what it shows (ADR-1160)
+    "search_history": "interactive",
     # Wiki read/navigate stays interactive (single-page granularity)
     "wiki_read": "interactive",
     "wiki_list": "interactive",

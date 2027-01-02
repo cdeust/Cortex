@@ -131,10 +131,12 @@ personal data are not redacted, except in the history texts above.
   detected and kept across plugin updates. Apart from its own server above,
   Cortex never provisions or connects to any database you did not configure.
 
-- **History facts (every backend):** plain files in
+- **History facts and archive (every backend):** plain files in
   `~/.claude/methodology/history/<project-id>/`, one folder per clone, named after
   the clone's path. They are not memories: they are in no database, `recall` does
-  not return them, and consolidation does not touch them.
+  not return them, and consolidation does not touch them. The archive holds the text
+  of every commit, ticket and document that was read, without who wrote it, e-mail
+  addresses or credentials.
 
 Only your account can read it (ADR-1112). On macOS and Linux the database
 (with its `-wal` and `-shm` files), logs, telemetry, wiki pages, artifacts,
@@ -241,9 +243,9 @@ The only outbound network activity is:
    Requires the optional `[otel]` install extra. Absent this env var, nothing
    changes: the local JSONL sink remains the only telemetry sink.
 6. **Two scripts for a repository's history, only when you run them.**
-   `ingest_history` and `recall_history` themselves use no network: git runs on
-   the clone and is told not to fetch. What `recall_history` returns goes to the
-   agent that called it, as with `recall`.
+   `ingest_history`, `recall_history` and `search_history` themselves use no
+   network: git runs on the clone and is told not to fetch. What the last two
+   return goes to the agent that called them, as with `recall`.
    - `scripts/history_distill.py` sends the history to a model through **your
      own** `claude` command, under your account: the cleaned texts above, the
      file names, and an excerpt of the lines each commit added. E-mail addresses
@@ -327,7 +329,7 @@ memories over time; this is a local maintenance operation, not a transfer.
 - Delete `~/.claude/methodology/artifacts/` — remove all raw-output artifacts,
   including any left by soft deletes or still shared between memories.
 - Delete `~/.claude/methodology/history/<project-id>/` — remove one project's
-  history facts and quoted tickets; delete `~/.claude/methodology/history/` to
+  history facts, quoted tickets and archive; delete `~/.claude/methodology/history/` to
   remove them all. `forget` does not reach them. A ticket export, a facts file and
   its `.cache` folder are where you asked for them: delete them yourself.
 - For PostgreSQL, manage retention directly in your database.

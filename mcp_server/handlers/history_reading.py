@@ -35,6 +35,13 @@ _RECORD_PATH = re.compile(
     r"[^/]+\.(?:md|rst|txt)$",
     re.IGNORECASE,
 )
+# The other documents a person wrote for the project; not what its tests read, nor what
+# came with somebody else's code. source: ADR-1160
+_DOCUMENT_PATH = re.compile(
+    r"^(?!(?:.*/)?(?:tests?|fixtures|vendor|third[_-]party|node_modules)/)"
+    r".*\.(?:md|rst|adoc)$",
+    re.IGNORECASE,
+)
 
 
 @dataclass
@@ -45,26 +52,51 @@ class History:
     rev: str
     events: dict[str, HistoryEvent] = field(default_factory=dict)
     files: dict[str, str] = field(default_factory=dict)
+    # Everything that was said, for the search: ``events``, the merges and the other
+    # documents, each document dated by the last commit that changed it.
+    archive: list[HistoryEvent] = field(default_factory=list)
 
 
 def read_history(root: Path, rev: str, tickets: Iterable[TicketRecord] = ()) -> History:
-    """Commits, tickets and decision records, newest commit first."""
+    """Commits, tickets and decision records, newest commit first; and the archive."""
     if below := git.path_in_clone(root):
         raise git.HistoryReadError(f"{root} is the folder {below} of a clone")
     rev = git.resolve_commit(root, rev)
     history = History(root, rev, files=git.list_files(root, rev))
     events = [commit_event(record) for record in git.read_commits(root, rev)]
+    changed = _last_changes(events)
     events += [ticket_event(ticket) for ticket in tickets]
     tip = git.read_message(root, rev).date
-    records = {
-        path: blob
-        for path, blob in history.files.items()
-        if _RECORD_PATH.search(path) and is_clean(path)
-    }
-    texts = git.read_blobs(root, records.values())
-    events += [document_event(p, b, tip, texts[b]) for p, b in records.items()]
+    written = _documents(history)
+    records = [event for event in written if _RECORD_PATH.search(event.paths[0])]
+    merges = [commit_event(r) for r in git.read_commits(root, rev, merges=True)]
+    history.archive = [
+        *(event for event in [*events, *merges] if event.title),
+        *(replace(e, date=changed.get(e.paths[0], tip)) for e in written),
+    ]
+    events += [replace(event, date=tip) for event in records]
     history.events = {event.source: event for event in events if event.title}
     return history
+
+
+def _last_changes(commits: list[HistoryEvent]) -> dict[str, str]:
+    """When each file was last changed; ``commits`` come newest first."""
+    dates: dict[str, str] = {}
+    for commit in commits:
+        for path in commit.paths:
+            dates.setdefault(path, commit.date)
+    return dates
+
+
+def _documents(history: History) -> list[HistoryEvent]:
+    """Every document of the tree, without a date."""
+    found = {
+        path: blob
+        for path, blob in history.files.items()
+        if (_RECORD_PATH.search(path) or _DOCUMENT_PATH.search(path)) and is_clean(path)
+    }
+    texts = git.read_blobs(history.root, found.values())
+    return [document_event(p, b, "", texts[b]) for p, b in found.items()]
 
 
 def anchor_facts(history: History, facts: list[HistoryFact]) -> list[HistoryFact]:
