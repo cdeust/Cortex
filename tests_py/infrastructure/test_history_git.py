@@ -264,3 +264,15 @@ def test_a_path_is_named_from_the_root(repo):
         assert inside(repo.root, str(name)) == "src/a.py"
     assert inside(repo.root, "../other") == "" == inside(Path("/a"), "/b")
     assert inside(repo.root, ".") == "" == inside(repo.root, str(repo.root))
+
+
+def test_merges_are_read_alone_and_name_no_file(repo):
+    repo.commit("start", a_py="x\n")
+    repo.git("checkout", "-q", "-b", "side")
+    repo.commit("side", b_py="y\n")
+    repo.git("checkout", "-q", "main")
+    repo.commit("main", c_py="z\n")
+    repo.git("merge", "-q", "--no-ff", "-m", "bring side", "side")
+    read = git.read_commits(repo.root, "HEAD", merges=True)
+    assert [(commit.message, commit.paths) for commit in read] == [("bring side", ())]
+    assert sorted(_messages(repo)) == ["main", "side", "start"]

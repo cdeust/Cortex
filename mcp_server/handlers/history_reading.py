@@ -67,14 +67,14 @@ def read_history(root: Path, rev: str, tickets: Iterable[TicketRecord] = ()) -> 
     changed = _last_changes(events)
     events += [ticket_event(ticket) for ticket in tickets]
     tip = git.read_message(root, rev).date
-    written = _documents(history)
+    written = _documents(history, tip)
     records = [event for event in written if _RECORD_PATH.search(event.paths[0])]
     merges = [commit_event(r) for r in git.read_commits(root, rev, merges=True)]
     history.archive = [
         *(event for event in [*events, *merges] if event.title),
-        *(replace(e, date=changed.get(e.paths[0], tip)) for e in written),
+        *(replace(e, date=changed.get(e.paths[0], e.date)) for e in written),
     ]
-    events += [replace(event, date=tip) for event in records]
+    events += records
     history.events = {event.source: event for event in events if event.title}
     return history
 
@@ -88,15 +88,15 @@ def _last_changes(commits: list[HistoryEvent]) -> dict[str, str]:
     return dates
 
 
-def _documents(history: History) -> list[HistoryEvent]:
-    """Every document of the tree, without a date."""
+def _documents(history: History, date: str) -> list[HistoryEvent]:
+    """Every document of the tree, as old as it."""
     found = {
         path: blob
         for path, blob in history.files.items()
         if (_RECORD_PATH.search(path) or _DOCUMENT_PATH.search(path)) and is_clean(path)
     }
     texts = git.read_blobs(history.root, found.values())
-    return [document_event(p, b, "", texts[b]) for p, b in found.items()]
+    return [document_event(p, b, date, texts[b]) for p, b in found.items()]
 
 
 def anchor_facts(history: History, facts: list[HistoryFact]) -> list[HistoryFact]:

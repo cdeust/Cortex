@@ -63,3 +63,16 @@ def test_the_file_is_its_owner_s_only(tmp_path):
     write_vectors(tmp_path, "m", ["one"], _encode)
     (file,) = tmp_path.iterdir()
     assert stat.S_IMODE(file.stat().st_mode) == 0o600
+
+
+def test_many_ties_keep_the_order():
+    """A few rows are sorted in place by any method: a hundred are not."""
+    rows = np.array([[n % 3 == 0, 0] for n in range(100)], np.float32)
+    asked = np.array([1, 0], np.float32).tobytes()
+    first = [n for n in range(100) if n % 3 == 0]
+    assert closest(rows, asked, 100) == first + [n for n in range(100) if n % 3]
+
+
+def test_a_model_that_answers_for_fewer_texts_is_an_error(tmp_path):
+    with pytest.raises(ValueError, match="zip"):
+        write_vectors(tmp_path, "m", ["one", "two"], lambda texts: _encode(texts[:1]))

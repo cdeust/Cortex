@@ -14,6 +14,10 @@ from mcp_server.infrastructure.db_connect import sqlite_connect
 from mcp_server.shared.code_tokenize import augment_content
 from mcp_server.shared.lexical_query import fts5_any_word_or_part
 
+_TABLE = (
+    "CREATE VIRTUAL TABLE passage USING fts5("
+    "title, body, parts, event UNINDEXED, tokenize='porter unicode61')"
+)
 # A word of the title counts three times one of the body.
 # source: ADR-1160 -- measured on 648 questions of five repositories, 2027-01-02
 _SEARCH = (
@@ -34,9 +38,8 @@ def _parts(title: str, text: str) -> str:
 def _whole_words(text: str, extract: str) -> str:
     """The extract, widened to the spaces around it: the index cuts `can't` in two."""
     at = text.find(extract)
-    start = text.rfind(" ", 0, at) + 1
-    end = text.find(" ", at + len(extract))
-    return text[start:] if end < 0 else text[start:end]
+    before, after = text[:at], text[at + len(extract) :]
+    return f"{before.rpartition(' ')[2]}{extract}{after.partition(' ')[0]}"
 
 
 class PassageIndex:
@@ -45,10 +48,7 @@ class PassageIndex:
     def __init__(self, passages: Iterable[tuple[int, str, str]]) -> None:
         # The server answers on one thread and may have built this on another.
         self._db = sqlite_connect(":memory:", check_same_thread=False)
-        self._db.execute(
-            "CREATE VIRTUAL TABLE passage USING fts5("
-            "title, body, parts, event UNINDEXED, tokenize='porter unicode61')"
-        )
+        self._db.execute(_TABLE)
         self._db.executemany(
             "INSERT INTO passage VALUES (?, ?, ?, ?)",
             (

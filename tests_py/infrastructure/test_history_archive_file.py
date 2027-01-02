@@ -74,3 +74,20 @@ def test_a_file_cut_short_is_refused_by_name(tmp_path):
     part.write_bytes(part.read_bytes()[:-40])
     with pytest.raises(ValueError, match=part.name):
         read_archive(tmp_path)
+
+
+def test_losses_of_every_file_are_counted_and_the_manifest_says_it(tmp_path):
+    secret = "ghp_" + "a1B2c3D4e5F6" * 3
+    events = [_event(n, body=secret if n in (5, 120) else "b") for n in range(150)]
+    assert write_archive(tmp_path, events) == 2
+    manifest = json.loads((tmp_path / "archive.json").read_text("utf-8"))
+    written = {path.name for path in tmp_path.glob("archive-*.txt")}
+    assert set(manifest.pop("files")) == written
+    assert manifest == {"events": 148, "left_out": 2}
+
+
+def test_an_event_is_written_once_and_as_it_is_read(tmp_path):
+    write_archive(tmp_path, [_event(1, title="Fenêtre", paths=["src/café.py"])])
+    (part,) = tmp_path.glob("archive-*.txt")
+    text = part.read_text("utf-8")
+    assert (text.count("Fenêtre"), text.count("src/café.py")) == (1, 1)

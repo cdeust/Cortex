@@ -150,3 +150,24 @@ def test_only_commits_count_as_changes(repo):
         )
     found = companions(read_history(repo.root, "HEAD"))
     assert found["docs/adr/1.md"] == [["a.py", 3, 3, f"commit:{last}"]]
+
+
+def test_the_archive_holds_merges_and_documents_with_their_dates(repo):
+    """A document is as old as its last change; one a merge brought, as the tree."""
+    first = repo.commit("write", _DAY.format(1), docs__a_md="# A\n", docs__b_md="# B\n")
+    repo.git("checkout", "-q", "-b", "side")
+    side = repo.commit("side", _DAY.format(2), a_py="x\n")
+    repo.git("checkout", "-q", "main")
+    main = repo.commit("main", _DAY.format(3), docs__b_md="# B again\n")
+    repo.git("merge", "-q", "--no-ff", "--no-commit", "side")
+    merge = repo.commit("bring side", _DAY.format(4), docs__c_md="# C\n")
+    archive = read_history(repo.root, "HEAD").archive
+    assert [(event.source.split("@")[0], event.date[8:10]) for event in archive] == [
+        (f"commit:{main}", "03"),
+        (f"commit:{side}", "02"),
+        (f"commit:{first}", "01"),
+        (f"commit:{merge}", "04"),
+        ("doc:docs/a.md", "01"),
+        ("doc:docs/b.md", "03"),
+        ("doc:docs/c.md", "04"),
+    ]

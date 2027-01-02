@@ -131,3 +131,21 @@ def test_two_orders_are_taken_in_turn_each_once():
     assert in_turn([1, 2, 3, 4], [3, 5]) == [1, 3, 2, 5, 4]
     assert in_turn([], [3, 5]) == [3, 5]
     assert in_turn([0, 1], []) == [0, 1]
+
+
+def test_the_words_below_two_merges_keep_them_apart():
+    """The title stands in both bodies: what tells them apart is what follows it."""
+    first = _event("Merge pull request #1 from a/b", "Bump x\n\nfrom 1 to 2")
+    second = _event("Merge pull request #2 from a/b", "Bump x\n\nfrom 2 to 3")
+    assert told_once([0, 1], [first, second]) == [(0, []), (1, [])]
+
+
+def test_a_merge_that_says_its_title_twice_is_read_from_the_first():
+    merge = _event("Merge pull request #1 from a/b", "Bump x\n\nfrom 1, then Bump x on")
+    assert told_once([0, 1], [merge, _event("Bump x", "from 1")]) == [(0, [1])]
+
+
+def test_bounds_are_exact_to_the_second():
+    event = _event("t", date="2026-03-01T10:00:00Z")
+    assert Bounds(since="2026-03-01T10:00:00Z").admits(event)
+    assert not Bounds(until="2026-03-01T10:00:00Z").admits(event)

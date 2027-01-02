@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
+
 from mcp_server.infrastructure.history_index import PassageIndex
 
 _LONG = " ".join(f"word{n}" for n in range(200))
@@ -51,3 +53,22 @@ def test_an_extract_is_whole_words_of_the_passage():
 
 def test_a_question_without_a_word_finds_nothing():
     assert _INDEX.search("") == [] and _INDEX.search("?! the") == []
+
+
+def test_an_extract_is_the_first_place_that_holds_it():
+    words = " ".join(["needle", *(f"word{n}" for n in range(39))])
+    (found,) = PassageIndex([(0, "t", f"{words} {words}'s")]).search("needle")
+    assert found == (0, words)
+
+
+def test_a_part_of_a_name_is_found_in_a_title_and_in_a_body():
+    index = PassageIndex(
+        [(0, "fix retryUploadTwice", ""), (1, "t", "see readBookOnce")]
+    )
+    assert [event for event, _ in index.search("upload")] == [0]
+    assert [event for event, _ in index.search("book")] == [1]
+
+
+def test_an_index_answers_on_another_thread_than_the_one_that_built_it():
+    with ThreadPoolExecutor(1) as other:
+        assert other.submit(_events, "trust").result() == [0]

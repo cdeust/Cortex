@@ -159,3 +159,14 @@ def test_an_event_the_agent_read_and_kept_nothing_of_is_there(tmp_path):
     file = tmp_path / "facts.jsonl"
     file.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     assert ledger.read_facts(file) == {"commit:a": ["f"], "commit:b": []}
+
+
+def test_a_file_is_named_by_its_kind_its_content_and_its_suffix(tmp_path):
+    """Also when a record is left out, and its neighbours are written by halves."""
+    secret = "ghp_" + "a1B2c3D4e5F6" * 3
+    names, less = ledger.write_parts(
+        tmp_path, "kind", ["a\n", f"{secret}\n", "b\n"], ".txt"
+    )
+    assert (len(names), less) == (2, 1)
+    assert all(re.fullmatch(r"kind-[0-9a-f]{16}\.txt", name) for name in names)
+    assert [(tmp_path / name).read_text("utf-8") for name in names] == ["a\n", "b\n"]

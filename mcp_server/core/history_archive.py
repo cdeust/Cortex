@@ -80,28 +80,24 @@ def from_records(
     ]
 
 
-def _pieces(paragraph: str) -> list[str]:
-    """The paragraph, cut only when it is longer than two passages."""
-    words = squash(paragraph).split(" ")
+def _pieces(paragraph: str) -> list[list[str]]:
+    """Its words, cut only when they would fill more than two passages."""
+    words = squash(paragraph).split()
     step = 2 * PASSAGE_WORDS
-    return [" ".join(words[at : at + step]) for at in range(0, len(words), step)]
+    return [words[at : at + step] for at in range(0, len(words), step)]
 
 
 def passages(event: HistoryEvent) -> list[str]:
     """The body in order, whole: no word of it is left out.
 
     An event without a body gives one empty passage: its title is all it says."""
-    found: list[str] = []
-    size = 0
-    for piece in (p for par in _PARAGRAPH.split(event.body) for p in _pieces(par) if p):
-        words = piece.count(" ") + 1
-        if found and size + words <= PASSAGE_WORDS:
-            found[-1] = f"{found[-1]} {piece}"
-            size += words
+    found: list[list[str]] = []
+    for words in (p for par in _PARAGRAPH.split(event.body) for p in _pieces(par)):
+        if found and len(found[-1]) + len(words) <= PASSAGE_WORDS:
+            found[-1] += words
         else:
-            found.append(piece)
-            size = words
-    return found or [""]
+            found.append(words)
+    return [" ".join(words) for words in found] or [""]
 
 
 def passage_text(event: HistoryEvent, text: str) -> str:
@@ -125,7 +121,7 @@ def said_title(event: HistoryEvent) -> str:
 
 def _matter(event: HistoryEvent) -> str:
     """The title without its prefix, its ticket number and its case."""
-    return squash(short_title(said_title(event))).lower()
+    return squash(short_title(said_title(event))).casefold()
 
 
 def _tells(event: HistoryEvent) -> str:

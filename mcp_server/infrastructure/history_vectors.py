@@ -62,10 +62,11 @@ def read_vectors(folder: Path, model: str, texts: Sequence[str]) -> np.ndarray |
     values = [held.get(_digest(model, text)) for text in texts]
     if not values or None in values:
         return None
-    return np.frombuffer(b"".join(values), np.float32).reshape(len(values), -1)
+    return np.stack([np.frombuffer(value, np.float32) for value in values])
 
 
 def closest(vectors: np.ndarray, asked: bytes, count: int) -> list[int]:
     """The rows nearest to ``asked`` by cosine, nearest first; a tie keeps the order."""
     near = vectors @ np.frombuffer(asked, np.float32)
-    return [int(row) for row in np.argsort(-near, kind="stable")[:count]]
+    # source: numpy.lexsort reference, "Perform an indirect stable sort"
+    return [int(row) for row in np.lexsort([-near])[:count]]

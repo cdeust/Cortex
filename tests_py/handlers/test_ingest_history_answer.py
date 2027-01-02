@@ -21,6 +21,7 @@ from tests_py._history_repo import (
     HistoryRepo,
     export_tickets,
     ticket,
+    use_engine,
     write_agent_facts,
 )
 from tests_py.handlers import test_ghsa_7848_cross_project_write as _base
@@ -156,3 +157,13 @@ def test_a_folder_is_found_from_the_home_of_the_user(repo, monkeypatch):
 def test_another_project_s_ledger_cannot_be_replaced(projects):
     with pytest.raises(ValidationError, match=r"^ingest_history: .* 'alpha'"):
         asyncio.run(ingest_history.handler({"directory": str(projects / "alpha")}))
+
+
+def test_a_reading_learns_the_meaning_of_its_archive(tmp_path, monkeypatch):
+    use_engine(monkeypatch, "neural")
+    root = tmp_path / "repo"
+    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(root))
+    repo = HistoryRepo(root)
+    repo.commit("Stop the epub build", a_py="x\n")
+    assert repo.ingest()["meaning"] == "learned: 1 passages, 1 new"
+    assert (repo.ledger() / "archive-vectors.sqlite").is_file()
