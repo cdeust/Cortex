@@ -10,7 +10,7 @@ title: Two close notes that seem to disagree both stay visible
 
 ## Status
 
-proposed. Decided by the owner on 2027-01-01 ("Garder les deux"). Amends ADR-0438 and ADR-1157 (what `try_curation` does with an apparent contradiction). `supersedes_id` is unchanged.
+proposed. Decided by the owner on 2027-01-01 ("Garder les deux"). Amends ADR-0438 and ADR-1162 (what `try_curation` does with an apparent contradiction). `supersedes_id` is unchanged.
 
 ## Context
 
@@ -21,7 +21,7 @@ The test is a list of words ("not", "removed", "never"…) present in one text a
 - Over 6,070 commit messages of three repositories it fires 5 times on pairs that would be merged. A reading of the five finds no contradiction. The reading is by one reader, and five cases are few.
 - It also misses real changes: over 12 pairs of notes where a value changes ("twice a week", then "three times a week") it fires 0 times (`benchmarks/supersession_gate/guard_atomic_upperbound.py`).
 
-So a true note could disappear from `recall` on the strength of one word, and nobody was told. ADR-1157 would have spread this to SQLite, where the rule was idle.
+So a true note could disappear from `recall` on the strength of one word, and nobody was told. ADR-1162 would have spread this to SQLite, where the rule was idle.
 
 ## Decision
 
@@ -47,7 +47,7 @@ On Cortex installed as a plugin, a note and then the same note with "is not full
 | SQLite now | stored, linked | yes | yes |
 | both, with `supersedes_id`, before and now | superseded | no | yes |
 
-600 real commit messages written again through `remember`, compared with ADR-1157 alone: on SQLite the 3 superseded memories become 3 links (322 instead of 319), and no other write changes. On PostgreSQL nothing changes: the rule did not fire there.
+600 real commit messages written again through `remember`, compared with ADR-1162 alone: on SQLite the 3 superseded memories become 3 links (322 instead of 319), and no other write changes. On PostgreSQL nothing changes: the rule did not fire there.
 
 ## Limits
 

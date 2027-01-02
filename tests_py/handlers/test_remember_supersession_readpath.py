@@ -5,7 +5,7 @@ P0 load-bearing bug from the read-path supersession audit
 nearest one; the merge then buried the new content in a version the read path
 excludes. The store now offers live rows only.
 
-source: ADR-0438 ; ADR-1157
+source: ADR-0438 ; ADR-1162
 """
 
 from __future__ import annotations

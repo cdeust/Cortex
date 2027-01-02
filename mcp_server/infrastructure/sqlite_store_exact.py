@@ -40,7 +40,7 @@ class SqliteExactMixin:
 
         postcondition: live rows with their vector, nearest first. The vector is in
         ``memories_vec``: a row of ``memories`` alone has none, and was never merged.
-        source: ADR-1157"""
+        source: ADR-1162"""
         if exact.bypass(data) or not self._has_vec:
             return []
         query = self._bytes_to_vector(embedding).tobytes()

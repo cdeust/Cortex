@@ -45,7 +45,7 @@ class PgExactMixin(PgStoreHost):
         """The ``top_k`` rows nearest to a write among those of its own scope.
 
         postcondition: live rows with their vector, nearest first.
-        source: ADR-1157"""
+        source: ADR-1162"""
         if exact.bypass(data):
             return []
         # source: ADR-1105 — relaxed_order iterative scan, re-sorted outside

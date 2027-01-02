@@ -1,12 +1,12 @@
 ---
 created: 2027-01-01T20:10:00Z
 kind: adr
-number: 1157
+number: 1162
 status: proposed
 tags: [remember, merge, sqlite, postgresql, scope, tags]
 title: A write is merged only into a memory of its own place and origin
 ---
-# ADR-1157: A write is merged only into a memory of its own place and origin
+# ADR-1162: A write is merged only into a memory of its own place and origin
 
 ## Status
 

@@ -306,7 +306,7 @@ adheres to [Semantic Versioning](https://semver.org/).
 - On SQLite, a write very close to a memory is merged into it, and a close one is linked,
   as on PostgreSQL: until now every write was a memory of its own. On both stores the
   older memory must be of the same project and the same origin, and a merge keeps the
-  tags of both (ADR-1157). On PostgreSQL a write of one project could be merged into a
+  tags of both (ADR-1162). On PostgreSQL a write of one project could be merged into a
   memory of another, and lost its tags.
 
 - Two close notes that seem to disagree are linked and `recall` shows both (ADR-1159).

@@ -48,7 +48,7 @@ def scope_predicate(sqlite: bool, *, live: bool = True) -> LiteralString:
     """The rows that hold what a write's row would: same place, same origin.
 
     Bound by ``scope_params``. An identical text is looked for among them, and so is a
-    close one that a write is merged into (ADR-1157).
+    close one that a write is merged into (ADR-1162).
     """
     scope = " AND ".join(
         f"COALESCE({name}, {'FALSE' if default is False else repr(default)}) = %s"

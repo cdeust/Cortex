@@ -454,7 +454,7 @@ def try_curation(
 
     ``record``: what an exact duplicate of the write would hold. Only live memories of
     the same place and origin are looked at: the row keeps one of each, so a merge with
-    any other would hide the write or change who said it (ADR-1157). Two close texts
+    any other would hide the write or change who said it (ADR-1162). Two close texts
     that seem to disagree are linked and both stay visible (ADR-1159).
     """
     if not embedding or force:

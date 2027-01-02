@@ -1,6 +1,6 @@
 """``find_close_memories`` of each store: which memories a write may be merged into.
 
-source: ADR-1157
+source: ADR-1162
 """
 
 from __future__ import annotations

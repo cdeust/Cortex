@@ -45,7 +45,7 @@ Cortex installed as a plugin (`claude plugin install`, its own server and its ow
 
 - **Modification.** Point 2 above. The first version let the signal raise `SystemExit`, waited for `anyio.run` to return, then left.
 - **Reason.** It was written and tested with `anyio` 4.16.0. The main branch took 4.17.0 the next morning (#1155), and the pipeline of this change, which tests the two together, failed on `test_main_stop.py`. Since 4.17.0 a cancelled task waits for its thread (`run_sync_in_worker_thread`: "Native task cancellation bypasses the shielded cancel scope"), so `anyio.run` no longer returns while the input is open. Reproduced from source, Python 3.12: 16 stops of 16 never ended.
-- **Result.** From source, SQLite, SIGINT then SIGTERM 0.1 s later: 16 servers of 16 had left when the second signal was due, with 4.17.0 and with 4.16.0. Stopped 8 to 57 ms after a `remember` was sent, without a kill: 12 writes of 12 kept, the file intact, the process gone after 0.1 to 1.1 s. The table above was measured with the first version and 4.16.0, and was not measured again as a plugin.
+- **Result.** From source, SQLite, SIGINT then SIGTERM 0.1 s later: 16 servers of 16 had left when the second signal was due, with 4.17.0 and with 4.16.0. Stopped 8 to 57 ms after a `remember` was sent, without a kill: 12 writes of 12 kept, the file intact, the process gone after 0.1 to 1.1 s. Installed again as a plugin with this version and 4.17.0, it gives the times of the table: 0.3 s and 0.1 s on both stores. The writes of Claude Code's kill, above, were not played again.
 
 ## Limits
 
