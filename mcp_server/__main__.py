@@ -80,6 +80,7 @@ from mcp_server.infrastructure.upstream_availability import (
     prd_upstream_available,
 )
 from mcp_server.infrastructure.wiki_schema_reader import load_registry
+from mcp_server.server.stop_signals import STOP_SIGNALS, signal_ends
 from mcp_server.shared.private_paths import harden_at_startup
 
 # source: ADR-0093
@@ -169,37 +170,33 @@ mcp_prompts.register_prompts(mcp, merged_schemas())
 
 
 def _shutdown(sig=None, frame=None) -> None:
-    if sig is not None:
-        # source: ADR-1158 — Claude Code sends SIGTERM 0.1 s after SIGINT: the second
-        # signal must not cut the closing that the first one began
-        signal.signal(signal.SIGINT, signal.SIG_IGN)
-        signal.signal(signal.SIGTERM, signal.SIG_IGN)
     close_all()
     sys.exit(0)
 
 
+async def _serve() -> None:
+    """Serve over stdio; after a stop by signal, close and leave from here."""
+    if await signal_ends(mcp.run_stdio_async):
+        close_all()
+        reset_shared_store()
+        # source: ADR-1158 — the host still holds stdin open. To end the loop, or
+        # Python, is to wait for the thread that reads it, and nothing can stop it.
+        os._exit(0)
+
+
 def main() -> None:
-    signal.signal(signal.SIGTERM, _shutdown)
-    signal.signal(signal.SIGINT, _shutdown)
+    for number in STOP_SIGNALS:  # until the loop runs, which has its own handlers
+        signal.signal(number, _shutdown)
     # source: ADR-1112 — existing installs become owner-only before serving
     harden_at_startup()
     # source: ADR-0093
 
-    signalled = False
     try:
-        anyio.run(mcp.run_stdio_async)
-    except SystemExit as stop:
-        if stop.code:
-            raise
-        signalled = True
+        anyio.run(_serve)
     finally:
         # source: ADR-1158 — a pool left open is collected while Python exits, and
         # then waits up to 5 s for each of its threads
         reset_shared_store()
-    if signalled:
-        # source: ADR-1158 — the host still holds stdin open. Python would wait for
-        # the thread that reads it, and nothing can stop that thread.
-        os._exit(0)
 
 
 if __name__ == "__main__":

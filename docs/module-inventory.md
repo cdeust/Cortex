@@ -323,6 +323,8 @@ MCP tool registration + composition roots. The HTTP visualization stack
 (galaxy/trace/wiki/knowledge/board UI) was extracted to the standalone
 **hypermnesia-mcp-viz** MCP, which reads this same store read-only.
 
+- `stop_signals.py` — serves until the input ends or the host sends a signal, without waiting for the reader of the input (ADR-1158)
+
 ## hooks/ — Session lifecycle automation
 
 - `session_lifecycle.py` — SessionEnd hook for automatic profile updates
