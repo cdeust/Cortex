@@ -4,7 +4,8 @@ Every text that reaches disk goes through :func:`redaction_gate.redact_text`
 first: memory artifacts, the capture spool, wiki pages and their indexes,
 project exports (``CLAUDE.md`` sections, ``docs/adr`` mirrors), JSON state
 files, telemetry lines and log lines. ``tests_py/architecture`` fails any
-other module of ``mcp_server/`` that calls a raw write primitive.
+other module of ``mcp_server/`` that calls a raw write primitive. The one
+exception is :func:`write_user_config`, for a file that is the user's own.
 
 Writes are atomic (temporary file in the destination directory, fsync,
 ``os.replace``) except appends, which go through the rotation lock of
@@ -99,6 +100,16 @@ def write_json(
 ) -> bytes:
     """Atomically write ``data`` as JSON; every string value is redacted."""
     return write_text(path, json.dumps(redact_value(data), **dumps_kwargs), mode=mode)
+
+
+def write_user_config(path: str | Path, data: Any, **dumps_kwargs: Any) -> bytes:
+    """Atomically write back a JSON configuration its owner keeps, unredacted.
+
+    The one exception to the gate: a credential in such a file is there because
+    the user put it there for a program to read, and masking it breaks that
+    program. Only for values read from the same path; the callers are listed in
+    ``tests_py/architecture/test_user_config_writes.py``. source: ADR-1161"""
+    return _atomic_write(Path(path), json.dumps(data, **dumps_kwargs).encode("utf-8"))
 
 
 def append_text(path: str | Path, text: str, *, mode: int | None = None) -> None:

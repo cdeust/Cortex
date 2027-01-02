@@ -37,7 +37,8 @@ def test_a_url_password_is_still_redacted():
 
 
 def test_long_single_character_runs_stay_linear():
-    for unit in ("a", "A", "a:", "password=", "https://"):
+    quoted = ('"token":"', "'token':\"", "'token':'\\\\", '\\"token\\":\\"')
+    for unit in ("a", "A", "a:", "password=", "https://", *quoted):
         text = unit * (300_000 // len(unit))
         started = time.perf_counter()
         redact_text(text)

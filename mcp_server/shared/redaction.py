@@ -148,12 +148,26 @@ _RE_BEARER_TOKEN = re.compile(r"\bbearer\s+([A-Za-z0-9\-_\.+/=]{8,})", re.IGNORE
 # source: ADR-0663
 
 
+# source: ADR-1157 — ``secret`` alone is a key, as ``password`` is
+_KV_KEY = r"(?i)\b(password|token|api[_\-]?key|secret(?:[_\-]?key)?|private[_\-]?key)"
 _RE_KV_SECRET = re.compile(
-    # source: ADR-1157 — ``secret`` alone is a key, as ``password`` is
-    r"(?i)\b(password|token|api[_\-]?key|secret(?:[_\-]?key)?|private[_\-]?key)"
-    r"\s*[:=]\s*"
+    _KV_KEY + r"\s*[:=]\s*"
     # source: ADR-1110 — a value the gitleaks pass already replaced is kept
     r"(['\"]?)(?!\[REDACTED)([^\s'\"]{4,})\2",
+)
+
+# A JSON or Python literal, key and value quoted. The value ends at its own quote
+# and may hold a space; an escaped character is one character. source: ADR-1161
+_RE_QUOTED_KV_SECRET = re.compile(
+    _KV_KEY + r"(['\"]\s*[:=]\s*)(['\"])(?!\[REDACTED)"
+    r"(?:(?!\3)[^\\\n]|\\.){4,}\3"
+)
+# The same literal held in a string: ``\"key\": \"value\"``. Each character of the
+# value is a plain one, one escaped once (``\u00e9``), or one escaped twice
+# (``\\n``, ``\\\"``). source: ADR-1161
+_RE_ESCAPED_KV_SECRET = re.compile(
+    _KV_KEY + r"(\\['\"]\s*[:=]\s*)(\\(['\"]))(?!\[REDACTED)"
+    r"(?:(?!\4)[^\\\n]|\\(?!\4)[^\\\n]|\\\\(?:\\.|[^\\\n])){4,}\3"
 )
 
 # source: ADR-0663
@@ -229,7 +243,7 @@ def redact_shapes(text: str) -> str:
       1. PEM private-key blocks.
       2. AWS access key IDs (AKIA…).
       3. Bearer / Authorization tokens.
-      4. key=value / key: value secret assignments.
+      4. key=value / key: value secret assignments, the key quoted or not.
       5. Embedded URL passwords (via redact_url).
     """
     # precondition: text must be a str
@@ -248,6 +262,9 @@ def redact_shapes(text: str) -> str:
     # 4. key=value secret assignments — keep key name, mask value.
     #    Group 1: key name; group 2: optional quote char; group 3: value.
     text = _RE_KV_SECRET.sub(lambda m: f"{m.group(1)}={_REDACTED}", text)
+    #    Quoted key: only the value goes, so JSON stays JSON.
+    for quoted in (_RE_QUOTED_KV_SECRET, _RE_ESCAPED_KV_SECRET):
+        text = quoted.sub(rf"\1\2\3{_REDACTED}\3", text)
 
     # 5. Embedded URL passwords: find URL-shaped substrings and redact each.
     return _redact_embedded_urls(text)

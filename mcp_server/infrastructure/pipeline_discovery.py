@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Optional
 
 from mcp_server.infrastructure.config import MCP_CONNECTIONS_PATH
-from mcp_server.infrastructure.file_io import read_json, write_json
+from mcp_server.infrastructure.file_io import read_json, write_user_config
 from mcp_server.shared.platform import home_dir
 
 logger = logging.getLogger(__name__)
@@ -154,7 +154,7 @@ def _backfill_call_timeout(path: Path, existing: dict, entry: dict) -> None:
     if updated.get("_comment") == _LEGACY_AUTOGEN_COMMENT:
         updated["_comment"] = _AUTOGEN_COMMENT
     try:
-        write_json(path, updated)
+        write_user_config(path, updated)
     except Exception as exc:  # noqa: BLE001 — last-resort boundary — failure is logged; degraded mode continues
         logger.warning("Failed to backfill callTimeoutMs in %s: %s", path, exc)
 
@@ -197,7 +197,7 @@ def ensure_pipeline_connection(project_root: Optional[str]) -> dict:
         servers.pop("codebase", None)
         existing = {**existing, "servers": servers}
         try:
-            write_json(path, existing)
+            write_user_config(path, existing)
         except Exception as exc:  # noqa: BLE001 — last-resort boundary — failure is logged; degraded mode continues
             logger.warning(
                 "Failed to purge stale codebase entry from %s: %s", path, exc
@@ -222,7 +222,7 @@ def ensure_pipeline_connection(project_root: Optional[str]) -> dict:
 
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
-        write_json(path, config)
+        write_user_config(path, config)
     except Exception as exc:  # noqa: BLE001 — last-resort boundary — failure is logged; degraded mode continues
         logger.warning("Failed to write %s: %s", path, exc)
         return {

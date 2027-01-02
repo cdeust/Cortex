@@ -711,6 +711,16 @@ adheres to [Semantic Versioning](https://semver.org/).
 
 ### Security
 
+- The redaction gate reads a key written in quotes, as in JSON or a Python literal
+  (ADR-1161). `password: value` was masked and the same pair in JSON was not, for every
+  key of the rule. In JSON held in a JSON string, the usual shape of a tool output, even
+  a random password of 32 characters was stored as it was. Only the quoted value is
+  replaced, so JSON stays JSON. Rows written before this version are not rewritten.
+- Cortex no longer masks credentials in the user's own `mcp-connections.json`
+  (ADR-1161). Adding its `codebase` entry rewrote the file through the redaction gate,
+  so a GitHub token in the entry of another MCP server became `[REDACTED:github-pat]`
+  and that server lost its login. A credential already masked there has to be written
+  again by hand.
 - The redaction gate masks the value written after the word `secret` alone, as it does
   after `password` and `token` (ADR-1157). The rule only knew `secret_key` and its
   variants, so a short or simple password written after `secret:` or `secret=` was

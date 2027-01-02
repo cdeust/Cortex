@@ -98,7 +98,8 @@ _AUDITED = {
     ("infrastructure/backup_stage.py", "os.open-write"): (
         1,
         "issue #731: creates each staged backup file 0600 with O_EXCL|O_NOFOLLOW; "
-        "its bytes are a copy of class A files already written through the gate",
+        "its bytes are a copy of class A files written through the gate, or of the "
+        "user's own mcp-connections.json (ADR-1161)",
     ),
     ("infrastructure/backup_stage.py", "open-write"): (
         1,

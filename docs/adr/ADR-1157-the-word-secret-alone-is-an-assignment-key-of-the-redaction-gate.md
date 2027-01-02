@@ -16,7 +16,7 @@ accepted
 
 ## Context
 
-The second pass of the redaction gate (ADR-1110, Decision 3) masks the value after `password`, `token` and a few other keys with `_RE_KV_SECRET` in `mcp_server/shared/redaction.py`. Its key list held `secret[_\-]?key?`. In that pattern only the `y` is optional: it matches `secretke` and `secret_key`, never `secret`. ADR-0663, which describes the rule, names `SECRET_KEY` among the keys and says nothing of `secret`, so the gap was not written down as a choice.
+The second pass of the redaction gate (ADR-1110, Decision 3) masks the value after `password`, `token` and a few other keys with `_RE_KV_SECRET` in `mcp_server/shared/redaction.py`. Its key list held `secret[_\-]?key?`. In that pattern the separator and the `y` are optional, the `ke` is not: it matches `secretke` and `secret_key`, never `secret`. ADR-0663, which describes the rule, names `SECRET_KEY` among the keys and says nothing of `secret`, so the gap was not written down as a choice.
 
 With the word `secret`, a colon and the quoted value `Hunter2Hunter2`, `redact_text` returned its input; the same value after `password` or `token` was masked. The first pass does not close the gap: the gitleaks rule `generic-api-key` knows the word `secret`, but it wants ten characters or more of `[\w.=-]` and an entropy above 3.5 bits per character, which a password chosen by a person rarely has.
 
@@ -31,7 +31,7 @@ Set aside:
 - **A list of values to let through** (`none`, `null`, `str`, `os.environ[`). The other keys have none, and ADR-1110 keeps this pass stricter than gitleaks on purpose. A list for `secret` alone would give one rule two policies; a list for every key changes what `password` and `token` mask, which is another decision and needs its own measurement.
 - **Masking only a value that holds a digit or a symbol.** It would let through most of the false matches below, and also every password made of letters. Of random passwords of 8 letters and digits, (52/62)^8 = 24 % have no digit.
 
-The reason is the cost of each error. A false match loses one word of a memory; the key stays readable, and so does the rest of the line. A miss writes a credential into the store, its index and its embedding, and ADR-1110 rewrites no row afterwards.
+The reason is the cost of each error. A false match loses the text from the separator to the next space or quote; the key stays readable, and so does the rest of the line. A miss writes a credential into the store, its index and its embedding, and ADR-1110 rewrites no row afterwards.
 
 ## Consequences
 
@@ -93,6 +93,7 @@ Limits, the same for every key of this rule and not changed here:
 - A key joined to a word before it by `_` or by case is not a key: `client_secret`, `db_password` and `access_token` are left to gitleaks. `client-secret` is a key.
 - The space after `:` may be a line break, so the first word of the next line is taken for a value when a line ends with the key and a colon. No line of this history does that with `secret`.
 - The mirror of this wiki in `docs/adr` is written through the gate, so a page that quotes an assignment is masked in it. Of the 947 other pages, 5 quote one that a key already in the rule matches, and the new key adds none. This page names the key and the value apart for that reason.
+- A key in quotes, as in JSON, was not a key of this rule. ADR-1161 adds it.
 - Rows written before this change are not rewritten (ADR-1110).
 
 To go back: restore `secret[_\-]?key?` and remove the two tests.

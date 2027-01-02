@@ -96,7 +96,7 @@ def test_cortex_local_shapes_still_apply():
 )
 @pytest.mark.parametrize("form", ["{}:'{}'", "{}={}", "{}: {}"])
 def test_the_word_secret_alone_is_an_assignment_key(key, form):
-    """``secret[_-]?key?`` needed ``secretke``: the bare word was never a key
+    """``secret[_-]?key?`` needed a ``ke`` after the word: alone it was never a key
     (ADR-1157). The value is under gitleaks' entropy floor, so only Cortex's
     own shape can mask it."""
     assert "Hunter2Hunter2" not in redact_text(form.format(key, "Hunter2Hunter2"))

@@ -3791,6 +3791,10 @@
     "ADR-1157": {
       "mirror": "ADR-1157-the-word-secret-alone-is-an-assignment-key-of-the-redaction-gate.md",
       "path": "adr/cortex/1157-the-word-secret-alone-is-an-assignment-key-of-the-redaction-gate.md"
+    },
+    "ADR-1161": {
+      "mirror": "ADR-1161-a-quoted-key-is-an-assignment-key-and-the-users-mcp-configuration-is-not-masked.md",
+      "path": "adr/cortex/1161-a-quoted-key-is-an-assignment-key-and-the-users-mcp-configuration-is-not-masked.md"
     }
   },
   "project": "cortex",

@@ -35,6 +35,16 @@ def write_json(file_path: str | Path, data: Any) -> None:
     _sync_directory(p.parent)
 
 
+def write_user_config(file_path: str | Path, data: Any) -> None:
+    """Write back a configuration file of the user, its credentials intact.
+
+    source: ADR-1161"""
+    p = Path(file_path)
+    ensure_dir(p.parent)
+    gated_files.write_user_config(p, data, indent=2, ensure_ascii=False)
+    _sync_directory(p.parent)
+
+
 def read_text_file(file_path: str | Path) -> str | None:
     """Read a text file. Returns None if missing."""
     try:
